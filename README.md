@@ -79,9 +79,14 @@ Backend = Docker web service from `backend/`. Recommended settings:
 | `JAVA_OPTS` (optional) | overrides the JVM flags baked into the Dockerfile |
 | `DB_POOL_SIZE` (optional) | database connections, default `10` |
 
-- **Free tier sleeps after ~15 min of inactivity.** A task inside the app cannot wake it up; point an
-  external pinger (UptimeRobot, cron-job.org) at `https://<your-service>.onrender.com/api/health`
-  every 5 minutes, or use a paid instance.
+- **Free tier sleeps after ~15 min of inactivity.** The backend now keeps itself awake
+  once running: `KeepAliveConfig` reads Render's injected `RENDER_EXTERNAL_URL` and pings
+  `/api/health` every 10 minutes (set `APP_KEEPALIVE_ENABLED=false` to disable, or
+  `KEEPALIVE_URL` to override the target). A task inside a sleeping app still cannot wake
+  it up, so an external pinger (UptimeRobot, cron-job.org) pointed at
+  `https://<your-service>.onrender.com/api/health` every 5 minutes is a good backup if
+  you need guaranteed wake-ups, or use a paid instance. Note: one always-awake free
+  service uses ~730 of the workspace's 750 monthly Free instance hours.
 - **Optional, one hop less per request:** set `VITE_API_URL=https://<your-service>.onrender.com`
   as a build-time variable on the frontend host. `APP_CORS_ALLOWED_ORIGINS` on Render must then
   contain your frontend URL. Without it the app keeps using the `/api` proxy rewrite.

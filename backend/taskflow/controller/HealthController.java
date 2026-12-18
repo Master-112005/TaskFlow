@@ -8,10 +8,11 @@ import java.util.Map;
 /**
  * Public health endpoints (every other /api path needs a JWT).
  *
- * Use /api/health as Render's "Health Check Path". To stop a free-tier service from
- * going to sleep, point an external pinger (UptimeRobot, cron-job.org, ...) at the
- * public URL of /api/health every 5 minutes — a task inside the sleeping app cannot
- * wake itself up.
+ * Use /api/health as Render's "Health Check Path". A Free instance spins down after
+ * 15 minutes without inbound traffic; KeepAliveConfig pings this URL every 10 minutes
+ * on Render (RENDER_EXTERNAL_URL) so a running instance stays awake. A sleeping app
+ * cannot wake itself up, so an external pinger is still useful as a backup, or use a
+ * paid always-on instance.
  */
 @RestController
 public class HealthController {
