@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import api, { formatWhen, ROLE_LABELS, STATUS_LABELS, errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import { UserAvatar, initialsOf } from './Avatar'
@@ -24,6 +24,8 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
 
   const bottomRef = useRef(null)
   const lastIdRef = useRef(0)
+  const idleRef = useRef(0) // consecutive polls that returned nothing new
+  const kickRef = useRef(null) // poll again soon (used right after sending)
   const chatRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -43,20 +45,38 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
     }
   }, [suggest?.type, projectId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // message polling (project chat or DM depending on dmUser)
+  // Message polling (project chat or DM depending on dmUser).
+  // Adaptive: every 3 s while the conversation is active, slowing down to 12 s when nothing
+  // new arrives, and paused completely while the tab is hidden. A hidden or idle chat used
+  // to cost the server one request every 3 seconds per open tab.
   useEffect(() => {
     let stop = false
+    let timer = null
+    let inFlight = false
     lastIdRef.current = 0
+    idleRef.current = 0
     setMessages([])
 
+    const nextDelay = () => Math.min(3000 + idleRef.current * 1000, 12000)
+
+    function schedule(delay) {
+      clearTimeout(timer)
+      if (stop || document.hidden) return
+      timer = setTimeout(poll, delay ?? nextDelay())
+    }
+
     async function poll() {
+      if (stop || inFlight) return
+      inFlight = true
+      let gotNew = false
       try {
         const params = {}
         if (lastIdRef.current) params.after = lastIdRef.current
         if (dmUser) params.withUser = dmUser.id
-        const { data } = await api.get(`/projects/${projectId}/messages`, { params })
+        const { data } = await api.get(`/projects/${projectId}/messages`, { params, __noRetry: true })
         if (stop || !Array.isArray(data)) return
         if (data.length) {
+          gotNew = true
           lastIdRef.current = data[data.length - 1].id
           setMessages((prev) => {
             const seen = new Set(prev.map((m) => m.id))
@@ -66,14 +86,34 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
         setError('')
       } catch (e) {
         if (!stop) setError(errorMessage(e))
+      } finally {
+        inFlight = false
+      }
+      if (stop) return
+      idleRef.current = gotNew ? 0 : idleRef.current + 1
+      schedule()
+    }
+
+    function onVisibility() {
+      if (!document.hidden && !stop) {
+        idleRef.current = 0
+        clearTimeout(timer)
+        poll() // catch up immediately when the user comes back to the tab
       }
     }
 
+    kickRef.current = () => {
+      idleRef.current = 0
+      schedule(1500)
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
     poll()
-    const timer = setInterval(poll, 3000)
     return () => {
       stop = true
-      clearInterval(timer)
+      clearTimeout(timer)
+      kickRef.current = null
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [projectId, dmUser?.id])
 
@@ -208,6 +248,7 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
       lastIdRef.current = Math.max(lastIdRef.current, data.id)
       setMessages((prev) => [...prev, data])
       setText('')
+      kickRef.current?.()
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -216,6 +257,23 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
   }
 
   const initials = initialsOf
+
+  // Re-rendered only when the messages (or the data they depend on) change — not on every
+  // keystroke in the input box, which used to re-parse all 100 messages each time.
+  const renderedMessages = useMemo(() => messages.map((m) => (
+          <div key={m.id} className={`chat-msg ${m.senderId === user.id ? 'mine' : ''}`}>
+            <div className="msg-meta">
+              <UserAvatar name={m.senderName} avatar={m.senderAvatar} className="xs" />
+              <span className="msg-author">{m.senderName}</span>
+              <span className="badge badge-role">{ROLE_LABELS[m.senderRole] || m.senderRole}</span>
+              {m.senderStatus && (
+                <span className="badge badge-status">{STATUS_LABELS[m.senderStatus] || m.senderStatus}</span>
+              )}
+              <span className="msg-time">{formatWhen(m.createdAt)}</span>
+            </div>
+            <div className="msg-bubble">{renderContent(m.content)}</div>
+          </div>
+  )), [messages, members, user.id, projectId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="chat" ref={chatRef}>
@@ -236,20 +294,7 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
             {dmUser ? `No messages yet — say hi to ${dmUser.name}` : 'No messages yet — say hi to your team'}
           </div>
         )}
-        {messages.map((m) => (
-          <div key={m.id} className={`chat-msg ${m.senderId === user.id ? 'mine' : ''}`}>
-            <div className="msg-meta">
-              <UserAvatar name={m.senderName} avatar={m.senderAvatar} className="xs" />
-              <span className="msg-author">{m.senderName}</span>
-              <span className="badge badge-role">{ROLE_LABELS[m.senderRole] || m.senderRole}</span>
-              {m.senderStatus && (
-                <span className="badge badge-status">{STATUS_LABELS[m.senderStatus] || m.senderStatus}</span>
-              )}
-              <span className="msg-time">{formatWhen(m.createdAt)}</span>
-            </div>
-            <div className="msg-bubble">{renderContent(m.content)}</div>
-          </div>
-        ))}
+        {renderedMessages}
         <div ref={bottomRef} />
       </div>
 

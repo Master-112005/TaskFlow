@@ -8,7 +8,9 @@ import java.time.Instant;
  * The project admin must accept (or reject) it before the user becomes a member.
  */
 @Entity
-@Table(name = "join_requests")
+@Table(name = "join_requests", indexes = {
+        @Index(name = "idx_jr_project_status", columnList = "project_id, status")
+})
 public class JoinRequest {
 
     @Id

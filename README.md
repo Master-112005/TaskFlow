@@ -67,3 +67,21 @@ Open `http://localhost:5173`.
 3. Register a **Normal user** (or several), enter the code on their home page.
 4. Inside the project: team chat in the middle, **Issues** and **Pull Requests**
    in the top right. Invite code stays visible (top bar) for admins.
+
+## Deploying on Render (performance notes)
+
+Backend = Docker web service from `backend/`. Recommended settings:
+
+| Setting | Value |
+|---------|-------|
+| Health Check Path | `/api/health` |
+| `SPRING_JPA_HIBERNATE_DDL_AUTO` | leave unset for the **first** deploy (creates the new indexes), then set to `none` for faster cold starts |
+| `JAVA_OPTS` (optional) | overrides the JVM flags baked into the Dockerfile |
+| `DB_POOL_SIZE` (optional) | database connections, default `10` |
+
+- **Free tier sleeps after ~15 min of inactivity.** A task inside the app cannot wake it up; point an
+  external pinger (UptimeRobot, cron-job.org) at `https://<your-service>.onrender.com/api/health`
+  every 5 minutes, or use a paid instance.
+- **Optional, one hop less per request:** set `VITE_API_URL=https://<your-service>.onrender.com`
+  as a build-time variable on the frontend host. `APP_CORS_ALLOWED_ORIGINS` on Render must then
+  contain your frontend URL. Without it the app keeps using the `/api` proxy rewrite.

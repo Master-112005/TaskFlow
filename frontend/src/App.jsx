@@ -1,13 +1,16 @@
-import React, { useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
-import UserHomePage from './pages/UserHomePage'
-import AdminHomePage from './pages/AdminHomePage'
-import ProjectPage from './pages/ProjectPage'
-import ProfilePage from './pages/ProfilePage'
-import TeamPanelPage from './pages/TeamPanelPage'
+
+// Login and register load with the first screen; every other page is split into its
+// own file and downloaded only when it is opened (smaller first load).
+const UserHomePage = lazy(() => import('./pages/UserHomePage'))
+const AdminHomePage = lazy(() => import('./pages/AdminHomePage'))
+const ProjectPage = lazy(() => import('./pages/ProjectPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const TeamPanelPage = lazy(() => import('./pages/TeamPanelPage'))
 
 function Protected({ children, type }) {
   const { user, loading } = useAuth()
@@ -49,6 +52,7 @@ export default function App() {
   return (
     <>
       <OAuthRedirectGuard />
+      <Suspense fallback={<div className="page-loading">Loading…</div>}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -59,6 +63,7 @@ export default function App() {
         <Route path="/team" element={<Protected type="ADMIN"><TeamPanelPage /></Protected>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </Suspense>
     </>
   )
 }

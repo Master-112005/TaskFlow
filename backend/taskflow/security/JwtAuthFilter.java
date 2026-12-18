@@ -1,6 +1,6 @@
 package taskflow.security;
 
-import taskflow.repository.UserRepository;
+import taskflow.service.UserCache;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,11 +18,11 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final UserRepository userRepository;
+    private final UserCache userCache;
 
-    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthFilter(JwtService jwtService, UserCache userCache) {
         this.jwtService = jwtService;
-        this.userRepository = userRepository;
+        this.userCache = userCache;
     }
 
     @Override
@@ -34,7 +34,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 String email = jwtService.extractUsername(header.substring(7));
                 if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                    userRepository.findByEmail(email).ifPresent(user ->
+                    userCache.findByEmail(email).ifPresent(user ->
                             SecurityContextHolder.getContext().setAuthentication(
                                     new UsernamePasswordAuthenticationToken(
                                             user.getEmail(),

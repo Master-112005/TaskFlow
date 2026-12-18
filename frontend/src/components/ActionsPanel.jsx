@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import api, { formatWhen, errorMessage } from '../api'
 
+// Last workflows + runs shown per project: re-opening the panel shows them instantly
+// while the fresh data loads in the background.
+const actionsCache = new Map()
+
 /** Colour a run badge by its state/conclusion. */
 function runBadgeClass(run) {
   if (run.status !== 'completed') return 'run-pending'
@@ -46,20 +50,30 @@ export default function ActionsPanel({ project, onClose }) {
   const [showWorkflows, setShowWorkflows] = useState(false)
 
   async function load() {
-    setRuns(null)
+    const cached = actionsCache.get(project.id)
+    if (cached) {
+      setWorkflows(cached.workflows)
+      setRuns(cached.runs)
+      if (!workflowId && cached.workflows.length > 0) setWorkflowId(String(cached.workflows[0].id))
+    } else {
+      setRuns(null)
+    }
     setError('')
     try {
       const [wf, rn] = await Promise.all([
         api.get(`/projects/${project.id}/actions/workflows`),
         api.get(`/projects/${project.id}/actions/runs`)
       ])
+      actionsCache.set(project.id, { workflows: wf.data, runs: rn.data })
       setWorkflows(wf.data)
       setRuns(rn.data)
       if (!workflowId && wf.data.length > 0) setWorkflowId(String(wf.data[0].id))
     } catch (e) {
       setError(errorMessage(e))
-      setWorkflows([])
-      setRuns([])
+      if (!cached) {
+        setWorkflows([])
+        setRuns([])
+      }
     }
   }
 

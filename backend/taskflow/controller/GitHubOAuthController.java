@@ -64,7 +64,7 @@ public class GitHubOAuthController {
     /** Remove one linked account (GitHub or LinkedIn); another one becomes active, or none. */
     @PostMapping("/api/github/accounts/{id}/remove")
     public Map<String, Object> removeAccount(@PathVariable long id, Authentication auth) {
-        User user = access.requireUser(auth);
+        User user = access.requireFreshUser(auth);
         boolean activeChanged = oauth.removeAccount(user, id);
         return Map.of("removed", true, "activeChanged", activeChanged);
     }

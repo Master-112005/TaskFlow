@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import api, { formatWhen, errorMessage } from '../api'
 
+// Last list shown per project + panel. Re-opening a panel shows it instantly while the
+// fresh list loads in the background (stale-while-revalidate).
+const listCache = new Map()
+
 const STATE_BADGE = {
   open: 'state-open',
   closed: 'state-closed',
@@ -47,14 +51,17 @@ export default function GitHubPanel({ mode, project }) {
   const [mergeMethod, setMergeMethod] = useState('merge')
 
   async function load() {
-    setItems(null)
+    const key = `${project.id}:${endpoint}`
+    const cached = listCache.get(key)
+    setItems(cached ?? null)
     setError('')
     try {
       const { data } = await api.get(`${base}/${endpoint}`)
+      listCache.set(key, data)
       setItems(data)
     } catch (e) {
       setError(errorMessage(e))
-      setItems([])
+      if (!cached) setItems([])
     }
   }
 

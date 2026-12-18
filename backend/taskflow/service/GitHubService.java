@@ -11,6 +11,7 @@ import taskflow.dto.GitHubDtos.RepoLabelDto;
 import taskflow.dto.GitHubDtos.ReviewDto;
 import taskflow.dto.GitHubDtos.WorkflowDto;
 import taskflow.dto.GitHubDtos.WorkflowRunDto;
+import taskflow.util.TtlCache;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,8 +21,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -39,9 +44,72 @@ public class GitHubService {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /**
+     * Short-lived cache of GitHub GET responses (raw JSON text, so it stays small).
+     * Issues, PRs, labels, branches and workflows are requested again on every panel
+     * open, #-autocomplete and page reload; each of those used to be a full round trip
+     * to GitHub (hundreds of ms, and it counts against the token's rate limit).
+     * Entries are keyed by path + a fingerprint of the token, so one user's token never
+     * serves another's cached answer, and every successful write (create / edit /
+     * merge / dispatch ...) clears the cached reads of that repository straight away.
+     */
+    private final TtlCache<String, String> cache = new TtlCache<>(Duration.ofSeconds(15), 150);
+
+    /** How long a GET of this path may be served from cache; null = never cache. */
+    private static Duration ttlFor(String path) {
+        if (path.contains("/repository_invitations")) {
+            return null; // invitation flow must always see live data
+        }
+        if (path.contains("/labels") || path.contains("/branches") || path.contains("/actions/workflows")) {
+            return Duration.ofSeconds(60); // rarely change
+        }
+        if (path.startsWith("/user/repos")) {
+            return Duration.ofSeconds(30);
+        }
+        return Duration.ofSeconds(15); // issues, pulls, runs, comments, reviews, single items
+    }
+
+    private static String tokenFingerprint(String token) {
+        if (token == null || token.isBlank()) {
+            return "anon";
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.trim().getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            return Integer.toHexString(token.hashCode());
+        }
+    }
+
+    /** Forget cached reads of the repository a write just changed. */
+    private void invalidateAfterWrite(String path) {
+        if (path.startsWith("/repos/")) {
+            int ownerEnd = path.indexOf('/', "/repos/".length());
+            int repoEnd = ownerEnd < 0 ? -1 : path.indexOf('/', ownerEnd + 1);
+            String prefix = repoEnd < 0 ? path : path.substring(0, repoEnd);
+            cache.removeIf(k -> k.startsWith(prefix));
+        } else if (path.startsWith("/user/")) {
+            cache.removeIf(k -> k.startsWith("/user/"));
+        }
+    }
+
     private JsonNode getJson(String path, String token) {
+        Duration ttl = ttlFor(path);
+        String cacheKey = null;
+        if (ttl != null) {
+            cacheKey = path + "|" + tokenFingerprint(token);
+            String cached = cache.get(cacheKey);
+            if (cached != null) {
+                try {
+                    return mapper.readTree(cached);
+                } catch (IOException e) {
+                    cache.remove(cacheKey); // corrupt entry: fall through to a live request
+                }
+            }
+        }
+
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(API + path))
-                .timeout(Duration.ofSeconds(30))
+                .timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "TaskFlow")
                 .header("X-GitHub-Api-Version", "2022-11-28")
@@ -70,7 +138,11 @@ public class GitHubService {
             if (status >= 300) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub API returned status " + status);
             }
-            return mapper.readTree(response.body());
+            JsonNode parsed = mapper.readTree(response.body());
+            if (cacheKey != null) {
+                cache.put(cacheKey, response.body(), ttl); // only successful answers are cached
+            }
+            return parsed;
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not reach GitHub: " + e.getMessage());
         } catch (InterruptedException e) {
@@ -134,7 +206,7 @@ public class GitHubService {
      */
     private JsonNode requestJson(String method, String path, String token, String json) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(API + path))
-                .timeout(Duration.ofSeconds(30))
+                .timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "TaskFlow")
                 .header("X-GitHub-Api-Version", "2022-11-28")
@@ -170,6 +242,8 @@ public class GitHubService {
             if (status >= 300) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub API returned status " + status);
             }
+            // the write succeeded: cached reads of this repository are now outdated
+            invalidateAfterWrite(path);
             if (response.body() == null || response.body().isBlank()) {
                 // 204 No Content (e.g. accepted invitation, already a collaborator)
                 return null;

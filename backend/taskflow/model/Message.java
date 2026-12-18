@@ -4,7 +4,12 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "messages")
+@Table(name = "messages", indexes = {
+        // public chat: latest messages / polling "id > after" for one project
+        @Index(name = "idx_msg_project_recipient_id", columnList = "project_id, recipient_id, id"),
+        // private chat between two members
+        @Index(name = "idx_msg_dm", columnList = "project_id, sender_id, recipient_id, id")
+})
 public class Message {
 
     @Id

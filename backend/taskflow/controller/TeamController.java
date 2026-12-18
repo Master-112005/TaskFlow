@@ -17,8 +17,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -42,19 +45,47 @@ public class TeamController {
         this.access = access;
     }
 
-    /** All team leads, with how many projects and members each one has. */
+    /**
+     * All team leads, with how many projects and members each one has.
+     * Three queries in total (leads, their projects, those projects' members)
+     * instead of several per lead.
+     */
     @GetMapping("/leads")
     public List<TeamLeadDto> leads(Authentication auth) {
         User me = access.requireUser(auth);
         requirePanelAccess(me);
 
+        List<User> leads = users.findByRole(Role.TEAM_LEAD);
+        if (leads.isEmpty()) {
+            return List.of();
+        }
+        List<Project> allProjects = projects.findByCreatedByIn(leads);
+
+        Map<Long, List<Project>> projectsByLead = new HashMap<>();
+        for (Project p : allProjects) {
+            projectsByLead.computeIfAbsent(p.getCreatedBy().getId(), k -> new ArrayList<>()).add(p);
+        }
+        Map<Long, List<ProjectMember>> membersByProject = new HashMap<>();
+        if (!allProjects.isEmpty()) {
+            for (ProjectMember m : members.findByProjectIn(allProjects)) {
+                membersByProject.computeIfAbsent(m.getProject().getId(), k -> new ArrayList<>()).add(m);
+            }
+        }
+
         List<TeamLeadDto> result = new ArrayList<>();
-        for (User lead : users.findByRole(Role.TEAM_LEAD)) {
-            List<Project> leadProjects = projects.findByCreatedByOrderByCreatedAtDesc(lead);
-            Set<User> teamMembers = collectMembers(leadProjects);
+        for (User lead : leads) {
+            List<Project> leadProjects = projectsByLead.getOrDefault(lead.getId(), List.of());
+            Set<Long> normalMemberIds = new HashSet<>();
+            for (Project p : leadProjects) {
+                for (ProjectMember m : membersByProject.getOrDefault(p.getId(), List.of())) {
+                    if (m.getUser().getUserType() == UserType.NORMAL) {
+                        normalMemberIds.add(m.getUser().getId());
+                    }
+                }
+            }
             result.add(new TeamLeadDto(
                     lead.getId(), lead.getName(), lead.getEmail(), lead.getRole().name(), lead.getAvatar(),
-                    leadProjects.size(), teamMembers.size()));
+                    leadProjects.size(), normalMemberIds.size()));
         }
         return result;
     }
@@ -68,32 +99,33 @@ public class TeamController {
         User me = access.requireUser(auth);
         requirePanelAccess(me);
 
-        List<Project> scope = new ArrayList<>();
+        List<Project> scope;
         if (leadId != null) {
             User lead = users.findById(leadId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Team lead not found"));
             if (lead.getRole() != Role.TEAM_LEAD) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This user is not a team lead");
             }
-            scope.addAll(projects.findByCreatedByOrderByCreatedAtDesc(lead));
+            scope = projects.findByCreatedByOrderByCreatedAtDesc(lead);
         } else {
-            for (User lead : users.findByRole(Role.TEAM_LEAD)) {
-                scope.addAll(projects.findByCreatedByOrderByCreatedAtDesc(lead));
-            }
+            List<User> leads = users.findByRole(Role.TEAM_LEAD);
+            scope = leads.isEmpty() ? List.of() : projects.findByCreatedByIn(leads);
         }
         return collectMembers(scope).stream().map(MemberDto::from).toList();
     }
 
-    private Set<User> collectMembers(List<Project> scope) {
-        Set<User> result = new LinkedHashSet<>();
-        for (Project project : scope) {
-            for (ProjectMember m : members.findByProject(project)) {
-                if (m.getUser().getUserType() == UserType.NORMAL) {
-                    result.add(m.getUser());
-                }
+    /** Distinct normal-user members of the given projects (one query). */
+    private List<User> collectMembers(List<Project> scope) {
+        if (scope.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, User> result = new LinkedHashMap<>();
+        for (ProjectMember m : members.findByProjectIn(scope)) {
+            if (m.getUser().getUserType() == UserType.NORMAL) {
+                result.putIfAbsent(m.getUser().getId(), m.getUser());
             }
         }
-        return result;
+        return new ArrayList<>(result.values());
     }
 
     private void requirePanelAccess(User me) {

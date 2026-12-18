@@ -129,6 +129,7 @@ public class GitHubOAuthService {
     private final taskflow.repository.ProjectRepository projects;
     private final taskflow.repository.ProjectMemberRepository memberships;
     private final GitHubService gitHubService;
+    private final UserCache userCache;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -137,12 +138,14 @@ public class GitHubOAuthService {
     public GitHubOAuthService(UserRepository users, LinkedGithubAccountRepository linkedAccounts,
                               taskflow.repository.ProjectRepository projects,
                               taskflow.repository.ProjectMemberRepository memberships,
-                              GitHubService gitHubService) {
+                              GitHubService gitHubService,
+                              UserCache userCache) {
         this.users = users;
         this.linkedAccounts = linkedAccounts;
         this.projects = projects;
         this.memberships = memberships;
         this.gitHubService = gitHubService;
+        this.userCache = userCache;
     }
 
     public String buildAuthorizeUrl(User user, String returnTo, boolean selectAccount) {
@@ -222,6 +225,7 @@ public class GitHubOAuthService {
             user.setGithubToken(accessToken);
         }
         users.save(user);
+        userCache.evict(user.getEmail());
 
         // Heal projects whose stored token is the old one: projects read/write
         // GitHub through this token, so a stale token would break Issues and
@@ -404,6 +408,7 @@ public class GitHubOAuthService {
             List<LinkedGithubAccount> remaining = linkedAccounts.findByUserOrderByConnectedAtAsc(user);
             user.setGithubToken(remaining.isEmpty() ? null : remaining.get(remaining.size() - 1).getToken());
             users.save(user);
+            userCache.evict(user.getEmail());
             return true;
         }
         return false;

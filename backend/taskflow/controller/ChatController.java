@@ -10,11 +10,13 @@ import taskflow.repository.ProjectMemberRepository;
 import taskflow.repository.UserRepository;
 import taskflow.service.AccessService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -40,6 +42,10 @@ public class ChatController {
      *  - no params            -> public project chat (latest 100)
      *  - ?after={lastId}      -> only new public messages (polling)
      *  - ?withUser={id}       -> private 1-to-1 thread with that project member
+     *
+     * This endpoint is polled every few seconds by every open chat, so it is kept
+     * as cheap as possible: cached access check, one indexed query, sender loaded
+     * with the messages (no per-message lookups).
      */
     @GetMapping
     public List<MessageDto> list(@PathVariable long projectId,
@@ -47,14 +53,16 @@ public class ChatController {
                                  @RequestParam(required = false) Long withUser,
                                  Authentication auth) {
         User me = access.requireUser(auth);
-        Project project = access.requireAccess(projectId, me);
+        Project project = access.requireAccessRef(projectId, me);
 
         if (withUser != null) {
-            User other = users.findById(withUser)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-            List<Message> dm = messages.findDirectMessages(project, me, other);
+            User other = users.getReferenceById(withUser);
+            List<Message> dm;
             if (after != null) {
-                dm = dm.stream().filter(m -> m.getId() > after).toList();
+                dm = messages.findDirectMessagesAfter(project, me, other, after);
+            } else {
+                dm = new ArrayList<>(messages.findLatestDirectMessages(project, me, other, PageRequest.of(0, 100)));
+                Collections.reverse(dm);
             }
             return dm.stream().map(MessageDto::from).toList();
         }
@@ -63,7 +71,7 @@ public class ChatController {
             return messages.findTop100ByProjectAndRecipientIsNullAndIdGreaterThanOrderByIdAsc(project, after)
                     .stream().map(MessageDto::from).toList();
         }
-        List<Message> latest = messages.findTop100ByProjectAndRecipientIsNullOrderByIdDesc(project);
+        List<Message> latest = new ArrayList<>(messages.findTop100ByProjectAndRecipientIsNullOrderByIdDesc(project));
         Collections.reverse(latest);
         return latest.stream().map(MessageDto::from).toList();
     }
@@ -73,7 +81,7 @@ public class ChatController {
                            @Valid @RequestBody SendMessageRequest request,
                            Authentication auth) {
         User user = access.requireUser(auth);
-        Project project = access.requireAccess(projectId, user);
+        Project project = access.requireAccessRef(projectId, user);
 
         Message message = new Message();
         message.setProject(project);
@@ -86,7 +94,7 @@ public class ChatController {
             }
             User recipient = users.findById(request.recipientId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-            if (!members.existsByProjectAndUser(project, recipient)) {
+            if (!members.existsByProject_IdAndUser_Id(projectId, recipient.getId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That user is not a member of this project");
             }
             message.setRecipient(recipient);

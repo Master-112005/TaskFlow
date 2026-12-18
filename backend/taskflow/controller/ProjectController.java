@@ -164,7 +164,7 @@ public class ProjectController {
         project.setRepoName(repo.name());
         project.setGithubToken(token);
         projects.save(project);
-        return ProjectDto.from(project, members.findByProject(project).size());
+        return ProjectDto.from(project, (int) members.countByProject(project));
     }
 
     /** Projects the current user CREATED (admin profile "Projects" panel). */
@@ -172,9 +172,7 @@ public class ProjectController {
     public List<ProjectDto> created(Authentication auth) {
         User user = access.requireUser(auth);
         access.requireAdmin(user);
-        return projects.findByCreatedByOrderByCreatedAtDesc(user).stream()
-                .map(p -> ProjectDto.from(p, members.findByProject(p).size()))
-                .toList();
+        return toDtos(projects.findByCreatedByOrderByCreatedAtDesc(user));
     }
 
     /**
@@ -199,6 +197,7 @@ public class ProjectController {
             joinRequests.deleteAll(reqs);
         }
         projects.delete(project);
+        access.evictProject(id);
     }
 
     /** Projects the current user created (admins) or joined via code (everyone). */
@@ -214,9 +213,25 @@ public class ProjectController {
         members.findByUserOrderByJoinedAtDesc(user)
                 .forEach(m -> result.putIfAbsent(m.getProject().getId(), m.getProject()));
 
-        List<ProjectDto> dtos = new ArrayList<>();
-        for (Project p : result.values()) {
-            dtos.add(ProjectDto.from(p, members.findByProject(p).size()));
+        return toDtos(result.values());
+    }
+
+    /** Project DTOs with member counts fetched for ALL projects in a single grouped query. */
+    private List<ProjectDto> toDtos(Collection<Project> list) {
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = new ArrayList<>(list.size());
+        for (Project p : list) {
+            ids.add(p.getId());
+        }
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : members.countByProjectIds(ids)) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        List<ProjectDto> dtos = new ArrayList<>(list.size());
+        for (Project p : list) {
+            dtos.add(ProjectDto.from(p, counts.getOrDefault(p.getId(), 0L).intValue()));
         }
         return dtos;
     }
@@ -241,7 +256,7 @@ public class ProjectController {
         }
 
         if (members.existsByProjectAndUser(project, user)) {
-            return JoinResponse.joined(ProjectDto.from(project, members.findByProject(project).size()));
+            return JoinResponse.joined(ProjectDto.from(project, (int) members.countByProject(project)));
         }
         if (joinRequests.findByProjectAndUserAndStatus(project, user, JoinStatus.PENDING).isEmpty()) {
             taskflow.model.JoinRequest jr = new taskflow.model.JoinRequest();
@@ -361,7 +376,7 @@ public class ProjectController {
     @GetMapping("/{id}")
     public ProjectDto details(@PathVariable long id, Authentication auth) {
         Project project = access.requireAccess(id, access.requireUser(auth));
-        return ProjectDto.from(project, members.findByProject(project).size());
+        return ProjectDto.from(project, (int) members.countByProject(project));
     }
 
     /** Team members of the project (used for @mention popups). */
@@ -386,7 +401,7 @@ public class ProjectController {
         String newCode = generateUniqueCode();
         project.setInviteCode(newCode);
         projects.save(project);
-        return ProjectDto.from(project, members.findByProject(project).size());
+        return ProjectDto.from(project, (int) members.countByProject(project));
     }
 
     /** Remove a teammate from the project (admins only; the creator cannot be removed). */
@@ -403,6 +418,7 @@ public class ProjectController {
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This user is not a member"));
         members.delete(member);
+        access.evictAccess(id, userId);
     }
 
     @GetMapping("/{id}/issues")

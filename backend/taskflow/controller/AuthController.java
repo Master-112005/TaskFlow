@@ -97,7 +97,9 @@ public class AuthController {
     /** Edit the signed-in user's profile: name (and optionally the password). */
     @PutMapping("/profile")
     public ProfileDto updateProfile(@Valid @RequestBody UpdateProfileRequest request, Authentication auth) {
-        User user = access.requireUser(auth);
+        // work on a fresh copy from the database (the request-time user is cached
+        // and must stay read-only), then drop the cached copy after saving
+        User user = access.requireFreshUser(auth);
         user.setName(request.name().trim());
         if (request.newPassword() != null && !request.newPassword().isBlank()) {
             if (request.currentPassword() == null
@@ -127,6 +129,7 @@ public class AuthController {
             }
         }
         users.save(user);
+        access.evictUser(user.getEmail());
         return ProfileDto.from(user);
     }
 

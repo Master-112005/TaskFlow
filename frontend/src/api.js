@@ -1,6 +1,28 @@
 import axios from 'axios'
 
-const api = axios.create({ baseURL: '/api' })
+// Optional: set VITE_API_URL (e.g. https://taskflow-backend.onrender.com) at build time to
+// call the Render backend directly instead of going through the Vercel/Netlify /api proxy.
+// That removes one network hop from every request. Leave it unset to keep using the proxy.
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+
+const api = axios.create({ baseURL: `${API_BASE}/api` })
+
+/**
+ * Render's free tier puts the backend to sleep when idle; the first request after that
+ * can take up to a minute and the proxy answers 502/503/504 while it wakes. Pinging the
+ * health endpoint as soon as the app opens starts the wake-up while the user is still
+ * on the login screen.
+ */
+export function warmUp() {
+  try {
+    fetch(`${API_BASE}/api/health`, { cache: 'no-store' }).catch(() => {})
+  } catch {
+    /* ignore */
+  }
+}
+
+const MAX_RETRIES = 3
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('tf_token')
@@ -10,7 +32,21 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  async (err) => {
+    // Read requests are retried a few times while the backend is waking up
+    // (network error or 502/503/504). Writes are never retried automatically, and
+    // callers that poll can opt out with { __noRetry: true }.
+    const cfg = err.config
+    const method = (cfg?.method || '').toLowerCase()
+    const transient = err.response
+      ? [502, 503, 504].includes(err.response.status)
+      : err.code !== 'ERR_CANCELED' && navigator.onLine !== false
+    if (cfg && method === 'get' && !cfg.__noRetry && transient && (cfg.__retryCount || 0) < MAX_RETRIES) {
+      cfg.__retryCount = (cfg.__retryCount || 0) + 1
+      await sleep(1500 * cfg.__retryCount)
+      return api.request(cfg)
+    }
+
     const status = err.response?.status
     const url = err.config?.url || ''
     // A wrong password on login/register is NOT a session logout: never wipe
