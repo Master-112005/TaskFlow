@@ -2016,6 +2016,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background .15s ease, color .15s ease;
 }
 .gh-tab:hover { color: var(--text); }
@@ -2072,6 +2073,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
 }
 button.gh-label-chip {
   cursor: pointer;
+  touch-action: manipulation;
   transition: filter .15s ease, box-shadow .15s ease, opacity .15s ease;
 }
 button.gh-label-chip:hover:not(:disabled) { filter: brightness(1.18); }
@@ -2117,6 +2119,14 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   transition: background .15s ease, border-color .15s ease;
 }
 .gh-card:hover { background: var(--surface); border-color: var(--line-strong); }
+.gh-card:active { background: var(--surface-2); }
+.gh-tab:focus-visible,
+.gh-card:focus-visible,
+button.gh-label-chip:focus-visible,
+.gh-search-clear:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
 .gh-card-icon { flex-shrink: 0; display: inline-flex; margin-top: 1px; }
 .gh-icon-open { color: var(--success-bright); }
 .gh-icon-closed, .gh-icon-merged { color: var(--purple-bright); }
@@ -2125,6 +2135,9 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
 .gh-card-main { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
 .gh-card-title { font-size: 13.5px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
 .gh-card-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.gh-card-labels .gh-label-chip,
+.gh-label-picker .gh-label-chip,
+.gh-label-row .gh-label-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .gh-card-branch {
   display: flex;
   flex-wrap: wrap;
@@ -2134,11 +2147,13 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   font-size: 10.5px;
 }
 .gh-card-branch code {
+  max-width: 100%;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--muted);
   font-size: 10px;
+  overflow-wrap: anywhere;
 }
 .gh-card-meta {
   display: flex;
@@ -2171,6 +2186,7 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
 .gh-hint { color: var(--warn-bright); font-size: 11.5px; line-height: 1.45; }
 
 .gh-detail-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gh-detail-heading h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-head-number { color: var(--faint); font-family: var(--font-mono); font-size: .88em; font-weight: 500; }
 .gh-detail { gap: 12px; padding: 12px 12px 24px; }
 .gh-detail-top {
@@ -2184,14 +2200,16 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
 }
 .gh-detail-status { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; color: var(--faint); font-size: 11.5px; }
 .gh-detail-status strong { color: var(--text-dim); font-weight: 550; }
-.gh-detail-top .detail-title { margin: 0; font-size: 17px; line-height: 1.35; }
+.gh-detail-top .detail-title { margin: 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .gh-branch-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; }
 .gh-branch-line code {
+  max-width: 100%;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--muted);
   font-size: 10.5px;
+  overflow-wrap: anywhere;
 }
 .gh-merged-note { color: var(--purple-bright); font-size: 11.5px; font-weight: 550; }
 .gh-label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -2579,13 +2597,67 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
     background: var(--bg);
   }
   .panel-head { padding: 12px 10px 8px 14px; }
-  .panel-body { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
+  .panel-body { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
   .panel-sub { padding: 0 14px 10px; }
   .panel-form { margin: 4px 8px 10px; }
-  .gh-topbar { padding: 8px 10px; }
-  .gh-detail { padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); }
+  .panel-form input, .panel-form select, .panel-form textarea { font-size: 16px; }
+  .panel-form input, .panel-form select { min-height: 40px; }
+
+  /* GitHub issues / pulls — mobile layout & touch targets */
+  .gh-topbar { padding: 8px 10px; gap: 8px; }
+  .gh-topbar-main { gap: 7px; }
+  .gh-toolbar { gap: 6px; }
+  .gh-search { height: 40px; padding: 0 10px; gap: 7px; border-radius: 10px; }
+  .gh-search input { font-size: 16px; }
+  .gh-search-clear { width: 28px; height: 28px; }
+  .gh-sort { height: 40px; max-width: 148px; padding: 0 8px; font-size: 16px; border-radius: 10px; }
+  .gh-tabs { -webkit-overflow-scrolling: touch; }
+  .gh-tab { height: 36px; padding: 0 8px; font-size: 12.5px; }
+  .gh-tab-count { padding: 0 6px; font-size: 10.5px; }
+  .gh-label-scroll { gap: 6px; padding: 2px 2px 2px 1px; -webkit-overflow-scrolling: touch; }
+  button.gh-label-chip { min-height: 32px; padding: 0 11px; font-size: 12px; }
+  .gh-clear-labels { padding: 6px 2px; }
+  .gh-list-body { gap: 8px; padding: 8px 10px calc(18px + env(safe-area-inset-bottom)); }
+  .gh-card { padding: 12px 11px; gap: 10px; border-radius: 12px; }
+  .gh-card-title { font-size: 14px; }
+  .gh-card-icon svg { width: 19px; height: 19px; }
+  .gh-card-meta { gap: 4px 8px; font-size: 11.5px; }
+  .gh-card-state { padding: 2px 7px; font-size: 9.5px; }
+  .gh-empty { padding: 32px 14px; }
+  .gh-create-form {
+    max-height: min(52dvh, 440px);
+    margin: 8px 10px;
+    padding: 12px;
+    gap: 11px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
   .gh-branch-picker { grid-template-columns: 1fr; }
-  .gh-list-body { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
+  .gh-form-labels { gap: 7px; }
+  .gh-label-picker { gap: 6px; }
+  .gh-label-toggle { min-height: 32px; padding: 0 11px; font-size: 12px; }
+  .gh-form-actions .btn { flex: 1 1 auto; }
+  .gh-detail { padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); gap: 12px; }
+  .gh-detail-top { padding: 12px; }
+  .gh-detail-status { font-size: 12px; }
+  .gh-detail-top .detail-title { font-size: 18px; }
+  .gh-detail .detail-body { font-size: 14px; }
+  .gh-ext-link { padding: 6px 0; font-size: 12.5px; }
+  .gh-detail-actions .btn { min-height: 40px; }
+  .gh-merge-row { flex-direction: column; align-items: stretch; }
+  .gh-merge-row select { flex: 0 0 auto; width: 100%; height: 40px; font-size: 16px; }
+  .gh-merge-row .btn { width: 100%; min-height: 40px; }
+  .gh-label-add { gap: 8px; }
+  .gh-label-add input { height: 40px; font-size: 16px; }
+  .gh-label-add .btn { height: 40px; flex-shrink: 0; }
+  .gh-composer { padding: 10px; }
+  .gh-composer .comment-box { min-height: 88px; font-size: 16px; }
+  .gh-composer-actions .btn { flex: 1 1 auto; min-height: 40px; }
+  .gh-avatar { width: 26px; height: 26px; font-size: 11px; }
+  .gh-comment-row .comment-head, .gh-review-row .comment-head { font-size: 12px; }
+  .gh-comment-row .comment-body, .gh-review-row .comment-body { font-size: 13.5px; }
+  .reconnect-note { flex-wrap: wrap; }
 
   /* chat */
   .chat { padding: 12px 12px 0; }
@@ -2656,6 +2728,13 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   .chat-msg { max-width: 92%; }
   .msg-meta .badge-role { display: none; }
   .panel-head h2 { font-size: 14px; }
+  .gh-topbar { padding: 8px; gap: 6px; }
+  .gh-sort { max-width: 132px; }
+  .gh-tab { padding: 0 5px; gap: 4px; font-size: 12px; }
+  .gh-tab-count { padding: 0 5px; font-size: 10px; }
+  .gh-card { padding: 11px 10px; }
+  .gh-label-add .btn { padding: 0 14px; }
+  .gh-detail-top { padding: 11px; }
   .home-center { padding: 24px 14px 40px; }
   .code-value { font-size: 19px; letter-spacing: 0.12em; }
   .avatar-btn.xl { width: 68px; height: 68px; }
@@ -2668,10 +2747,23 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   .profile-side-badges { flex-direction: row; justify-content: center; flex-wrap: wrap; }
 }
 
+/* extra-small phones: keep all five pull tabs visible */
+@media (max-width: 380px) {
+  .gh-tabs { gap: 1px; padding: 1px; }
+  .gh-tab { padding: 0 3px; gap: 2px; font-size: 11px; }
+  .gh-tab-count { padding: 0 3px; font-size: 9px; }
+  .gh-sort { max-width: 128px; }
+}
+
 /* landscape phones: keep the header compact */
 @media (max-width: 900px) and (orientation: landscape) {
   .mobile-nav { padding-bottom: 3px; }
   .mobile-nav-item { min-height: 42px; font-size: 10px; }
+  .gh-topbar { padding: 6px 10px; }
+  .gh-topbar-main { gap: 5px; }
+  .gh-search, .gh-sort { height: 36px; }
+  .gh-tab { height: 32px; }
+  .gh-create-form { max-height: 46dvh; }
 }
 
 /* ---------------------------------------------------------------------

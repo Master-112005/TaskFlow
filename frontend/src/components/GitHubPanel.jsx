@@ -900,7 +900,7 @@ export default function GitHubPanel({ mode, project, onClose }) {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={isIssues ? 'Search issues…' : 'Search pull requests…'}
+                placeholder={isIssues ? 'Search issues…' : 'Search pulls…'}
                 aria-label={isIssues ? 'Search issues' : 'Search pull requests'}
               />
               {search && (
@@ -955,7 +955,16 @@ export default function GitHubPanel({ mode, project, onClose }) {
           )}
         </div>
         <div className="gh-topbar-actions">
-          {!creating && (
+          {creating ? (
+            <button
+              className="icon-btn"
+              onClick={() => { setCreating(false); setFormError('') }}
+              title="Cancel"
+              aria-label="Cancel"
+            >
+              <X size={17} />
+            </button>
+          ) : (
             <button
               className="icon-btn accent"
               onClick={openForm}
