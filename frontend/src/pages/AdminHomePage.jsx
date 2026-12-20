@@ -185,6 +185,9 @@ export default function AdminHomePage() {
 
       <main className="home-center wide">
         <h1>Hello {user?.name}</h1>
+        <p className="home-sub desktop-only">
+          Pick up where your team left off, or start a new project and invite your team.
+        </p>
         {error && !repoDialogOpen && <div className="form-error">{error}</div>}
         {!connected && (
           <>

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
+import AuthAside from '../components/AuthAside'
 
 export default function LoginPage() {
   const { signIn } = useAuth()
@@ -35,50 +36,53 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
-      <form className="auth-card" onSubmit={submit}>
-        <h1 className="logo">TaskFlow</h1>
-        <p className="auth-sub">Collaborate on GitHub projects with your team</p>
+      <AuthAside />
+      <div className="auth-main">
+        <form className="auth-card" onSubmit={submit}>
+          <h1 className="logo">TaskFlow</h1>
+          <p className="auth-sub">Collaborate on GitHub projects with your team</p>
 
-        <label htmlFor="login-email">Email</label>
-        <input
-          id="login-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
-          required
-          autoFocus
-        />
-
-        <label htmlFor="login-password">Password</label>
-        <div className="pw-wrap">
+          <label htmlFor="login-email">Email</label>
           <input
-            id="login-password"
-            type={showPw ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
+            id="login-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
             required
+            autoFocus
           />
-          <button
-            type="button"
-            className="pw-toggle"
-            onClick={() => setShowPw((v) => !v)}
-            aria-label={showPw ? 'Hide password' : 'Show password'}
-          >
-            {showPw ? 'Hide' : 'Show'}
+
+          <label htmlFor="login-password">Password</label>
+          <div className="pw-wrap">
+            <input
+              id="login-password"
+              type={showPw ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="pw-toggle"
+              onClick={() => setShowPw((v) => !v)}
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+            >
+              {showPw ? 'Hide' : 'Show'}
+            </button>
+          </div>
+
+          {error && <div className="form-error">{error}</div>}
+
+          <button className="btn primary full" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
           </button>
-        </div>
-
-        {error && <div className="form-error">{error}</div>}
-
-        <button className="btn primary full" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-        <p className="auth-switch">
-          New here? <Link to="/register">Create an account</Link>
-        </p>
-      </form>
+          <p className="auth-switch">
+            New here? <Link to="/register">Create an account</Link>
+          </p>
+        </form>
+      </div>
     </div>
   )
 }

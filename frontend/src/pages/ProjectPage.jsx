@@ -94,7 +94,8 @@ export default function ProjectPage() {
     }
   }
 
-  // Bottom tab bar (phones): Chat, Issues, Pull requests, Actions, Team (+ Requests for admins)
+  // Section nav: same items/icons are used by the desktop sidebar and the
+  // phone bottom tab bar (Chat, Issues, Pulls, Actions, Requests for admins, Team)
   function openView(view) {
     if (view === 'team') {
       setPanel(null)
@@ -135,7 +136,7 @@ export default function ProjectPage() {
   const isAdmin = user?.userType === 'ADMIN'
   const hasRepo = Boolean(project.repoOwner && project.repoName)
 
-  const mobileItems = [
+  const navItems = [
     { id: 'chat', label: 'Chat', icon: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z' },
     ...(hasRepo ? [
       { id: 'issues', label: 'Issues', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16.5v.01' },
@@ -170,41 +171,7 @@ export default function ProjectPage() {
             </button>
           )}
         </div>
-        <div className="top-right project-tabs">
-          {hasRepo && (
-            <>
-              <button
-                className={`btn plain ${panel === 'issues' ? 'active' : ''}`}
-                aria-pressed={panel === 'issues'}
-                onClick={() => setPanel(panel === 'issues' ? null : 'issues')}
-              >
-                Issues
-              </button>
-              <button
-                className={`btn plain ${panel === 'pulls' ? 'active' : ''}`}
-                aria-pressed={panel === 'pulls'}
-                onClick={() => setPanel(panel === 'pulls' ? null : 'pulls')}
-              >
-                Pull Requests
-              </button>
-              <button
-                className={`btn plain ${panel === 'actions' ? 'active' : ''}`}
-                aria-pressed={panel === 'actions'}
-                onClick={() => setPanel(panel === 'actions' ? null : 'actions')}
-              >
-                Actions
-              </button>
-            </>
-          )}
-          {isAdmin && (
-            <button
-              className={`btn plain ${panel === 'requests' ? 'active' : ''}`}
-              aria-pressed={panel === 'requests'}
-              onClick={() => setPanel(panel === 'requests' ? null : 'requests')}
-            >
-              Requests
-            </button>
-          )}
+        <div className="top-right">
           <ProfileMenu />
         </div>
       </header>
@@ -231,29 +198,68 @@ export default function ProjectPage() {
         </div>
       )}
 
-      <div className="project-body">
-        <main className="chat-area">
-          <Chat projectId={project.id} dmUser={dmUser} onDmUser={setDmUser} />
-        </main>
-        {panel === 'requests' && (
-          <JoinRequestsPanel project={project} onClose={() => setPanel(null)} />
-        )}
-        {panel === 'actions' && hasRepo && (
-          <ActionsPanel project={project} onClose={() => setPanel(null)} />
-        )}
-        {panel && panel !== 'requests' && panel !== 'actions' && hasRepo && (
-          <GitHubPanel mode={panel} project={project} onClose={() => setPanel(null)} />
-        )}
-        <div className={`team-slot ${teamOpen ? 'open' : ''}`}>
-          <TeamPanel
-            project={project}
-            onOpenChat={(u) => { setDmUser(u); setTeamOpen(false); setPanel(null) }}
-          />
+      <div className="project-workspace">
+        <aside className="desktop-nav" aria-label="Project sections">
+          <div className="dn-label">Workspace</div>
+          <nav className="dn-list">
+            {navItems.map((it) => (
+              <button
+                key={it.id}
+                type="button"
+                className={`dn-item ${currentView === it.id ? 'active' : ''}`}
+                aria-current={currentView === it.id ? 'page' : undefined}
+                onClick={() => openView(it.id)}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={it.icon} />
+                </svg>
+                <span>{it.label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="dn-foot">
+            <div className="dn-label">Repository</div>
+            {hasRepo ? (
+              <a
+                className="dn-repo"
+                href={`https://github.com/${project.repoOwner}/${project.repoName}`}
+                target="_blank"
+                rel="noreferrer"
+                title={`${project.repoOwner}/${project.repoName} on GitHub`}
+              >
+                <span className="dn-repo-dot" />
+                <span className="dn-repo-name">{project.repoOwner}/{project.repoName}</span>
+              </a>
+            ) : (
+              <div className="dn-repo muted">Not connected yet</div>
+            )}
+          </div>
+        </aside>
+
+        <div className={`project-body view-${currentView}`}>
+          <main className="chat-area">
+            <Chat projectId={project.id} dmUser={dmUser} onDmUser={setDmUser} />
+          </main>
+          {panel === 'requests' && (
+            <JoinRequestsPanel project={project} onClose={() => setPanel(null)} />
+          )}
+          {panel === 'actions' && hasRepo && (
+            <ActionsPanel project={project} onClose={() => setPanel(null)} />
+          )}
+          {panel && panel !== 'requests' && panel !== 'actions' && hasRepo && (
+            <GitHubPanel mode={panel} project={project} onClose={() => setPanel(null)} />
+          )}
+          <div className={`team-slot ${teamOpen ? 'open' : ''}`}>
+            <TeamPanel
+              project={project}
+              onOpenChat={(u) => { setDmUser(u); setTeamOpen(false); setPanel(null) }}
+            />
+          </div>
         </div>
       </div>
 
       <nav className="mobile-nav" aria-label="Project sections">
-        {mobileItems.map((it) => (
+        {navItems.map((it) => (
           <button
             key={it.id}
             type="button"

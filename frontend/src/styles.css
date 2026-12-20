@@ -2133,6 +2133,352 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   .mobile-nav-item { min-height: 42px; font-size: 10px; }
 }
 
+/* ---------------------------------------------------------------------
+   Desktop-only elements (hidden on phones / tablets)
+   --------------------------------------------------------------------- */
+.project-workspace { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.desktop-nav { display: none; }
+.desktop-only { display: none; }
+.auth-main { display: flex; justify-content: center; width: 100%; }
+.auth-aside { display: none; }
+
+/* ---------------------------------------------------------------------
+   Laptop / desktop redesign (>= 901px) — phones stay exactly as they are
+   --------------------------------------------------------------------- */
+@media (min-width: 901px) {
+  .desktop-only { display: block; }
+  .desktop-nav { display: flex; }
+
+  /* shared top bar */
+  .top-bar {
+    min-height: 60px;
+    padding: 0 28px;
+    background: rgba(9, 9, 11, .94);
+    backdrop-filter: blur(14px);
+  }
+  .logo-link { font-size: 16px; }
+
+  /* ---------- auth: split screen ---------- */
+  .auth-page {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    place-items: stretch;
+    padding: 0;
+  }
+  .auth-aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 36px;
+    padding: 56px 60px;
+    border-right: 1px solid var(--line);
+    background: #0b0b0d;
+  }
+  .auth-aside-eyebrow {
+    margin-bottom: 14px;
+    color: var(--accent-bright);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .auth-aside-top h2 {
+    max-width: 420px;
+    margin: 0;
+    font-size: 34px;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+  }
+  .auth-features {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 420px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .auth-features li { display: flex; align-items: flex-start; gap: 14px; }
+  .auth-feature-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--accent-bright);
+  }
+  .auth-feature-text { display: flex; flex-direction: column; gap: 2px; }
+  .auth-feature-text strong { font-size: 13.5px; font-weight: 600; }
+  .auth-feature-text small { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .auth-aside-foot {
+    color: var(--faint);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+  .auth-main { display: grid; place-items: center; padding: 48px 40px; }
+  .auth-card { max-width: 400px; }
+  .auth-card input, .auth-card select { height: 44px; }
+
+  /* ---------- home pages ---------- */
+  .home-center { max-width: 640px; padding: 84px 24px 80px; }
+  .home-center.wide { max-width: 1080px; padding: 60px 32px 88px; }
+  .home-center h1 { font-size: 34px; letter-spacing: -0.035em; margin-bottom: 12px; }
+  .home-sub { font-size: 15px; margin-bottom: 32px; }
+  .home-center.wide .admin-panel > h2 { margin-bottom: 12px; }
+  .project-row { padding: 16px 12px; gap: 18px; }
+  .project-row:hover { background: var(--surface); }
+  .project-cell.main strong { font-size: 15px; }
+  .project-cell.code code { padding: 4px 10px; font-size: 12px; }
+  .project-row .btn.primary.sm { height: 32px; padding: 0 14px; }
+  .code-form { padding: 7px; }
+  .code-input { height: 48px; font-size: 20px; }
+  .code-form .btn { height: 48px; padding: 0 20px; }
+  .my-projects { margin-top: 56px; }
+  .project-chip { padding: 16px 10px; font-size: 14.5px; }
+  .project-chip:hover { padding-left: 14px; }
+  .success-panel { padding: 20px 22px; }
+  .repo-modal { width: min(560px, calc(100vw - 64px)); padding: 24px; }
+  .repo-modal .repo-list { max-height: 46vh; }
+
+  /* ---------- profile page ---------- */
+  .profile-wrap { max-width: 1160px; padding: 48px 32px 88px; }
+  .profile-grid { gap: 56px; }
+  .profile-card { gap: 36px; }
+  .profile-side { width: 220px; padding-right: 32px; }
+  .profile-form label { margin-top: 16px; }
+  .profile-form input { height: 42px; }
+  .profile-right { gap: 44px; }
+  .linked-account-row, .profile-project-row { padding: 14px 0; }
+  .request-row { padding: 13px 12px; }
+
+  /* ---------- team panel page ---------- */
+  .team-wrap { max-width: 1120px; padding: 48px 32px 88px; }
+  .team-wrap h1 { font-size: 32px; letter-spacing: -0.035em; }
+  .team-wrap .home-sub { margin-bottom: 34px; }
+  .team-columns { gap: 56px; }
+  .team-columns .admin-panel h2 { margin-bottom: 12px; }
+  .lead-list { gap: 3px; max-height: 64vh; }
+  .lead-item { padding: 12px; border-radius: 10px; }
+  .lead-info strong { font-size: 14px; }
+  .lead-info small { font-size: 12px; }
+  .request-row { border-bottom: 1px solid var(--line); border-radius: 0; }
+  .request-row:last-child { border-bottom: none; }
+
+  /* ---------- project workspace ---------- */
+  .project-page .top-bar {
+    padding: 0 24px;
+    gap: 16px;
+  }
+  .project-page .top-left { gap: 12px; }
+  .project-page .back-btn { width: 36px; height: 36px; border-radius: 10px; }
+  .project-page .project-heading {
+    margin-left: 2px;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+  .project-page .project-heading strong { font-size: 15px; }
+  .project-page .project-heading small { font-size: 12px; }
+  .project-page .invite-pill {
+    margin-left: 4px;
+    padding: 6px 12px;
+    font-size: 12px;
+    background: var(--surface);
+    border-color: transparent;
+  }
+  .project-page .invite-pill:hover { background: var(--surface-2); border-color: var(--line-strong); }
+  .repo-setup-banner {
+    margin: 14px 28px 0;
+    padding: 12px 16px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+
+  /* desktop sidebar navigation — same icons as the phone bottom bar */
+  .desktop-nav {
+    flex: 0 0 228px;
+    flex-direction: column;
+    width: 228px;
+    padding: 22px 14px 18px;
+    border-right: 1px solid var(--line);
+    background: #0b0b0d;
+    overflow-y: auto;
+  }
+  .dn-label {
+    margin: 0 10px 10px;
+    color: var(--faint);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .dn-list { display: flex; flex-direction: column; gap: 3px; }
+  .dn-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .dn-item svg { flex-shrink: 0; }
+  .dn-item:hover { background: var(--hover); color: var(--text); }
+  .dn-item.active {
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+    font-weight: 600;
+  }
+  .dn-item.active svg { stroke-width: 2.3; }
+  .dn-foot {
+    margin-top: auto;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .dn-repo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    text-decoration: none;
+    overflow: hidden;
+  }
+  .dn-repo:hover { color: var(--accent-bright); text-decoration: none; }
+  .dn-repo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dn-repo.muted { color: var(--faint); font-family: inherit; font-size: 12px; }
+  .dn-repo-dot {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success-bright);
+  }
+
+  /* main workspace views */
+  .project-body:not(.view-chat) .chat-area { display: none; }
+
+  /* chat */
+  .chat {
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 24px 36px 20px;
+  }
+  .chat-messages { gap: 18px; padding: 12px 4px; }
+  .chat-msg { max-width: 68%; }
+  .msg-bubble { font-size: 14.5px; }
+  .chat-msg.mine .msg-bubble { padding: 10px 14px; border-radius: 16px 16px 4px 16px; }
+  .chat-input { padding-top: 14px; }
+  .chat-input input { height: 46px; padding: 0 18px; border-radius: 12px; }
+  .send-btn { width: 46px; height: 46px; border-radius: 12px; }
+  .mention-menu { left: 36px; right: 36px; bottom: 84px; }
+
+  /* issues / pulls / actions / requests as spacious main views */
+  .side-panel {
+    flex: 1 1 auto;
+    align-items: flex-start;
+    width: auto;
+    min-width: 0;
+    border-left: none;
+    background: transparent;
+  }
+  .side-panel > * { width: 100%; max-width: 960px; }
+  .side-panel .panel-head { padding: 26px 32px 8px; }
+  .side-panel .panel-head h2 { font-size: 21px; font-weight: 650; letter-spacing: -0.025em; }
+  .side-panel .panel-head > div { gap: 4px; }
+  .side-panel .panel-head .icon-btn { width: 36px; height: 36px; border-radius: 9px; }
+  .side-panel .panel-head button[title="Close panel"] { display: none; }
+  .side-panel .panel-sub { padding: 0 32px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .side-panel .panel-body { padding: 14px 20px 48px; gap: 4px; }
+  .side-panel .panel-card { padding: 14px 12px; border-radius: 10px; }
+  .side-panel .panel-card:hover { background: var(--surface); }
+  .side-panel .panel-title { font-size: 14.5px; }
+  .side-panel .panel-meta { gap: 8px; font-size: 11.5px; }
+  .side-panel .panel-empty, .side-panel .panel-loading { margin-top: 48px; font-size: 13px; }
+  .side-panel .detail-title { font-size: 20px; margin-top: 4px; }
+  .side-panel .detail-body { font-size: 14px; }
+  .side-panel .comment-row { padding: 14px 0; }
+  .side-panel .thread-title { margin-top: 18px; }
+  .side-panel > .panel-form {
+    width: calc(100% - 64px);
+    max-width: 896px;
+    margin: 8px 0 16px 32px;
+    padding: 16px;
+  }
+  .side-panel > .workflow-list {
+    width: calc(100% - 64px);
+    max-width: 896px;
+    max-height: 260px;
+    margin: 0 0 0 32px;
+    padding: 10px 16px 12px;
+  }
+  .side-panel > .reconnect-note,
+  .side-panel > .actions-note {
+    width: calc(100% - 64px);
+    max-width: 896px;
+    margin: 10px 0 10px 32px;
+  }
+  .workflow-row { padding: 8px 0; font-size: 12.5px; }
+  .workflow-row .btn { height: 28px; }
+
+  /* team view */
+  .team-slot { display: none; }
+  .team-slot.open {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .team-slot.open .team-panel {
+    display: block;
+    width: 100%;
+    max-width: 1080px;
+    border-left: none;
+    background: transparent;
+  }
+  .team-slot.open .team-scroll {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    height: auto;
+    padding: 30px 32px 48px;
+    overflow: visible;
+  }
+  .team-slot.open .team-section { margin-bottom: 0; }
+  .team-slot.open .team-heading { margin: 0 0 14px; font-size: 11.5px; }
+  .team-slot.open .proj-detail { gap: 0; }
+  .team-slot.open .proj-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .team-slot.open .proj-row:first-child { padding-top: 0; }
+  .team-slot.open .proj-row:last-child { border-bottom: none; }
+  .team-slot.open .role-group { margin-bottom: 22px; }
+  .team-slot.open .role-group-head { margin-bottom: 6px; font-size: 11px; }
+  .team-slot.open .team-member { padding: 8px 10px; gap: 10px; }
+  .team-slot.open .tm-name { font-size: 13.5px; font-weight: 500; }
+  .team-slot.open .member-actions { opacity: 0; }
+  .team-slot.open .team-member:hover .member-actions,
+  .team-slot.open .team-member:focus-within .member-actions { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
