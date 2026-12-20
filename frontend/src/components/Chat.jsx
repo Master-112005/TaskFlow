@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import api, { formatWhen, ROLE_LABELS, STATUS_LABELS, errorMessage } from '../api'
+import api, { formatWhen, ROLE_LABELS, STATUS_LABELS, STATUS_CLASS, errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import { UserAvatar, initialsOf } from './Avatar'
+import { Send, ChevronLeft } from './Icons'
 
 const MENTION_REGEX = /@([A-Za-z0-9_.-]+)|#([0-9]+)/g
 const TRIGGER_REGEX = /(^|\s)([@#])([A-Za-z0-9_]*)$/
@@ -267,7 +268,7 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
               <span className="msg-author">{m.senderName}</span>
               <span className="badge badge-role">{ROLE_LABELS[m.senderRole] || m.senderRole}</span>
               {m.senderStatus && (
-                <span className="badge badge-status">{STATUS_LABELS[m.senderStatus] || m.senderStatus}</span>
+                <span className={`badge badge-status ${STATUS_CLASS[m.senderStatus] || ''}`}>{STATUS_LABELS[m.senderStatus] || m.senderStatus}</span>
               )}
               <span className="msg-time">{formatWhen(m.createdAt)}</span>
             </div>
@@ -279,11 +280,13 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
     <div className="chat" ref={chatRef}>
       {dmUser && (
         <div className="dm-bar">
-          <button className="btn ghost" onClick={() => onDmUser(null)}>Project chat</button>
+          <button className="btn ghost sm" onClick={() => onDmUser(null)}>
+            <ChevronLeft size={15} /> Project chat
+          </button>
           <span className="dm-title">
             Private chat with <strong>{dmUser.name}</strong>
             <span className="badge badge-role">{ROLE_LABELS[dmUser.role] || dmUser.role}</span>
-            {dmUser.status && <span className="badge badge-status">{STATUS_LABELS[dmUser.status] || dmUser.status}</span>}
+            {dmUser.status && <span className={`badge badge-status ${STATUS_CLASS[dmUser.status] || ''}`}>{STATUS_LABELS[dmUser.status] || dmUser.status}</span>}
           </span>
         </div>
       )}
@@ -310,7 +313,7 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
                     <div className="popup-name">
                       {popup.member.name}
                       {popup.member.status && (
-                        <span className="badge badge-status">{STATUS_LABELS[popup.member.status] || popup.member.status}</span>
+                        <span className={`badge badge-status ${STATUS_CLASS[popup.member.status] || ''}`}>{STATUS_LABELS[popup.member.status] || popup.member.status}</span>
                       )}
                     </div>
                     <div className="popup-email">{popup.member.email}</div>
@@ -373,7 +376,7 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
                 <UserAvatar name={m.name} avatar={m.avatar} className="sm" />
                 <span className="mi-name">{m.name}</span>
                 <span className="badge badge-role">{ROLE_LABELS[m.role] || m.role}</span>
-                {m.status && <span className="badge badge-status">{STATUS_LABELS[m.status] || m.status}</span>}
+                {m.status && <span className={`badge badge-status ${STATUS_CLASS[m.status] || ''}`}>{STATUS_LABELS[m.status] || m.status}</span>}
               </button>
             )) : <div className="menu-empty">No team members found</div>
           ) : (
@@ -404,8 +407,8 @@ export default function Chat({ projectId, dmUser, onDmUser }) {
           placeholder={dmUser ? `Message ${dmUser.name}…` : 'Message your team… (type @ for teammates, # for issues)'}
           maxLength={2000}
         />
-        <button type="submit" disabled={!text.trim() || sending}>
-          Send
+        <button type="submit" className="send-btn" disabled={!text.trim() || sending} title="Send" aria-label="Send">
+          <Send size={18} />
         </button>
       </form>
     </div>

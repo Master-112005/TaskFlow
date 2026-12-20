@@ -103,4 +103,12 @@ export const STATUS_LABELS = {
   VACATION: 'Vacation'
 }
 
+// maps a status key to its coloured badge modifier
+export const STATUS_CLASS = {
+  AVAILABLE: 'status-available',
+  BUSY: 'status-busy',
+  LEAVE: 'status-leave',
+  VACATION: 'status-vacation'
+}
+
 export default api

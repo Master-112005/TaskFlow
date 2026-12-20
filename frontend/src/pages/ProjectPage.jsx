@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
+import { ArrowLeft } from '../components/Icons'
 import Chat from '../components/Chat'
 import ActionsPanel from '../components/ActionsPanel'
 import GitHubPanel from '../components/GitHubPanel'
@@ -115,8 +116,10 @@ export default function ProjectPage() {
       <div className="home-page">
         <header className="top-bar">
           <div className="top-left">
-            <button className="back-circle" onClick={() => navigate(-1)} title="Go back">&lt;</button>
-            <span className="logo-link" onClick={() => navigate(user?.userType === 'ADMIN' ? '/admin' : '/home')} title="Go to home">TaskFlow</span>
+            <button className="back-btn" onClick={() => navigate(-1)} title="Go back" aria-label="Go back">
+              <ArrowLeft size={18} />
+            </button>
+            <Link className="logo-link" to={user?.userType === 'ADMIN' ? '/admin' : '/home'} title="Go to home">TaskFlow</Link>
           </div>
           <ProfileMenu />
         </header>
@@ -148,7 +151,9 @@ export default function ProjectPage() {
     <div className="project-page">
       <header className="top-bar">
         <div className="top-left">
-          <button className="back-circle" onClick={() => navigate(-1)} title="Go back">&lt;</button>
+          <button className="back-btn" onClick={() => navigate(-1)} title="Go back" aria-label="Go back">
+            <ArrowLeft size={18} />
+          </button>
           <div className="project-heading">
             <strong>{project.name}</strong>
             <small>{hasRepo ? `${project.repoOwner}/${project.repoName}` : 'No repository connected yet'}</small>
@@ -194,7 +199,7 @@ export default function ProjectPage() {
           {isAdmin && (
             <button
               className={`btn plain ${panel === 'requests' ? 'active' : ''}`}
-                aria-pressed={panel === 'requests'}
+              aria-pressed={panel === 'requests'}
               onClick={() => setPanel(panel === 'requests' ? null : 'requests')}
             >
               Requests

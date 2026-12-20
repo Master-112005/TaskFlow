@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const [userType, setUserType] = useState('NORMAL')
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'FRONTEND_DEVELOPER' })
+  const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -52,28 +53,70 @@ export default function RegisterPage() {
         <h1 className="logo">TaskFlow</h1>
         <p className="auth-sub">Create your account</p>
 
-        <div className="toggle-row">
-          <button type="button" className={`toggle ${userType === 'NORMAL' ? 'on' : ''}`} onClick={() => changeType('NORMAL')}>
+        <div className="toggle-row" role="group" aria-label="Account type">
+          <button
+            type="button"
+            className={`toggle ${userType === 'NORMAL' ? 'on' : ''}`}
+            aria-pressed={userType === 'NORMAL'}
+            onClick={() => changeType('NORMAL')}
+          >
             Normal user
             <small>Developer, Tester, Dev team</small>
           </button>
-          <button type="button" className={`toggle ${userType === 'ADMIN' ? 'on' : ''}`} onClick={() => changeType('ADMIN')}>
+          <button
+            type="button"
+            className={`toggle ${userType === 'ADMIN' ? 'on' : ''}`}
+            aria-pressed={userType === 'ADMIN'}
+            onClick={() => changeType('ADMIN')}
+          >
             Admin user
             <small>Team lead, Admin, Manager</small>
           </button>
         </div>
 
-        <label>Name</label>
-        <input value={form.name} onChange={(e) => set('name', e.target.value)} required autoFocus />
+        <label htmlFor="reg-name">Name</label>
+        <input
+          id="reg-name"
+          value={form.name}
+          onChange={(e) => set('name', e.target.value)}
+          autoComplete="name"
+          required
+          autoFocus
+        />
 
-        <label>Email</label>
-        <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} required />
+        <label htmlFor="reg-email">Email</label>
+        <input
+          id="reg-email"
+          type="email"
+          value={form.email}
+          onChange={(e) => set('email', e.target.value)}
+          autoComplete="email"
+          required
+        />
 
-        <label>Password</label>
-        <input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} required minLength={6} />
+        <label htmlFor="reg-password">Password</label>
+        <div className="pw-wrap">
+          <input
+            id="reg-password"
+            type={showPw ? 'text' : 'password'}
+            value={form.password}
+            onChange={(e) => set('password', e.target.value)}
+            autoComplete="new-password"
+            required
+            minLength={6}
+          />
+          <button
+            type="button"
+            className="pw-toggle"
+            onClick={() => setShowPw((v) => !v)}
+            aria-label={showPw ? 'Hide password' : 'Show password'}
+          >
+            {showPw ? 'Hide' : 'Show'}
+          </button>
+        </div>
 
-        <label>{userType === 'NORMAL' ? 'What do you do?' : 'Your position'}</label>
-        <select value={form.role} onChange={(e) => set('role', e.target.value)}>
+        <label htmlFor="reg-role">{userType === 'NORMAL' ? 'What do you do?' : 'Your position'}</label>
+        <select id="reg-role" value={form.role} onChange={(e) => set('role', e.target.value)}>
           {roles.map((r) => (
             <option key={r} value={r}>{ROLE_LABELS[r]}</option>
           ))}

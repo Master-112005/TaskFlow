@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import api, { errorMessage } from '../api'
+import { X } from './Icons'
 
 /**
  * Repository picker dialog for the project page's lead flow:
@@ -61,7 +62,7 @@ export default function RepoPicker({ onClose, onPick }) {
           <h2>
             {accountId === null ? 'Choose a GitHub account' : 'Pick the project repository'}
           </h2>
-          <button className="btn ghost" onClick={onClose}>Close</button>
+          <button className="icon-btn" onClick={onClose} title="Close" aria-label="Close"><X size={18} /></button>
         </div>
 
         {accountId === null && accounts !== null && accounts.length > 1 && (

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import api, { ROLE_LABELS, STATUS_LABELS, formatWhen, errorMessage } from '../api'
+import api, { ROLE_LABELS, STATUS_LABELS, STATUS_CLASS, formatWhen, errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import { UserAvatar } from './Avatar'
+import { MessageSquare, X } from './Icons'
 
 // display order of the role groups (top -> bottom)
 const GROUP_ORDER = ['MANAGER', 'ADMIN', 'TEAM_LEAD', 'FRONTEND_DEVELOPER', 'BACKEND_DEVELOPER', 'TESTER', 'DEV_TEAM']
@@ -69,18 +70,17 @@ export default function TeamPanel({ project, onOpenChat }) {
           <div className="proj-detail">
             <div className="proj-row"><span>Name</span><strong>{project.name}</strong></div>
             <div className="proj-row"><span>Repository</span>
-              <a href={`https://github.com/${project.repoOwner}/${project.repoName}`} target="_blank" rel="noreferrer">
-                {project.repoOwner}/{project.repoName}
-              </a>
+              {project.repoOwner && project.repoName ? (
+                <a href={`https://github.com/${project.repoOwner}/${project.repoName}`} target="_blank" rel="noreferrer">
+                  {project.repoOwner}/{project.repoName}
+                </a>
+              ) : (
+                <strong className="proj-muted">Not connected</strong>
+              )}
             </div>
             <div className="proj-row"><span>Created by</span><strong>{project.createdByName}</strong></div>
             <div className="proj-row"><span>Created on</span><strong>{formatWhen(project.createdAt)}</strong></div>
             <div className="proj-row"><span>Team size</span><strong>{members.length} member{members.length === 1 ? '' : 's'}</strong></div>
-            {isAdmin && (
-              <div className="proj-row"><span>Invite code</span>
-                <span className="code-display small">{project.inviteCode}</span>
-              </div>
-            )}
           </div>
         </section>
 
@@ -91,7 +91,7 @@ export default function TeamPanel({ project, onOpenChat }) {
             <div className="warn-note">
               <span>
                 Remove <strong>{warnMember.name}</strong> from this project? They will lose access
-                to this project's chat and details. Press OK, then press × again to remove.
+                to this project's chat and details. Press OK, then click remove again to confirm.
               </span>
               <button className="btn sm warn-ok" onClick={confirmRemoveMember}>OK</button>
             </div>
@@ -107,7 +107,7 @@ export default function TeamPanel({ project, onOpenChat }) {
                   <UserAvatar name={m.name} avatar={m.avatar} className="sm" />
                   <span className="tm-name">{m.name}</span>
                   {m.status && (
-                    <span className="badge badge-status">{STATUS_LABELS[m.status] || m.status}</span>
+                    <span className={`badge badge-status ${STATUS_CLASS[m.status] || ''}`}>{STATUS_LABELS[m.status] || m.status}</span>
                   )}
                   {/* hover-only actions: private chat (everyone but yourself) + remove (admins) */}
                   <div className="member-actions">
@@ -115,9 +115,10 @@ export default function TeamPanel({ project, onOpenChat }) {
                       <button
                         className="member-chat"
                         title={`Chat with ${m.name}`}
+                        aria-label={`Chat with ${m.name}`}
                         onClick={() => onOpenChat(m)}
                       >
-                        Chat
+                        <MessageSquare size={14} />
                       </button>
                     )}
                     {isAdmin && m.id !== project.createdById && (
@@ -130,8 +131,9 @@ export default function TeamPanel({ project, onOpenChat }) {
                         }
                         disabled={removingId === m.id}
                         onClick={() => requestRemoveMember(m)}
+                        aria-label={`Remove ${m.name} from this project`}
                       >
-                        ×
+                        <X size={13} />
                       </button>
                     )}
                   </div>

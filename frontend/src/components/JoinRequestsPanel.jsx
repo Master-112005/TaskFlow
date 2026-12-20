@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import api, { ROLE_LABELS, formatWhen, errorMessage } from '../api'
 import { UserAvatar } from './Avatar'
+import { X } from './Icons'
 
 /**
  * Slide-in panel with the pending join requests of one project.
@@ -45,7 +46,7 @@ export default function JoinRequestsPanel({ project, onClose }) {
     <aside className="side-panel requests">
       <div className="panel-head">
         <h2>Join requests</h2>
-        <button className="btn ghost" onClick={onClose} title="Close">Close</button>
+        <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><X size={18} /></button>
       </div>
       <div className="panel-sub">
         {project.repoOwner ? `${project.repoOwner}/${project.repoName}` : 'No repository connected yet'}
@@ -65,14 +66,14 @@ export default function JoinRequestsPanel({ project, onClose }) {
             </div>
             <div className="request-actions">
               <button
-                className="btn primary sm"
+                className="btn success sm"
                 disabled={handlingId === r.id}
                 onClick={() => decide(r.id, 'approve')}
               >
                 Approve
               </button>
               <button
-                className="btn sm"
+                className="btn danger sm"
                 disabled={handlingId === r.id}
                 onClick={() => decide(r.id, 'reject')}
               >

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import api, { formatWhen, errorMessage } from '../api'
+import { X, RefreshCw, Plus, ChevronLeft } from './Icons'
 
 // Last list shown per project + panel. Re-opening a panel shows it instantly while the
 // fresh list loads in the background (stale-while-revalidate).
@@ -19,13 +20,21 @@ function reviewClass(state) {
   }
 }
 
+// Stable colour tone for an issue/PR label chip (GitHub-style labels).
+const LABEL_TONES = ['label-blue', 'label-green', 'label-amber', 'label-purple', 'label-red', 'label-cyan']
+function labelClass(label) {
+  let h = 0
+  for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) >>> 0
+  return LABEL_TONES[h % LABEL_TONES.length]
+}
+
 /**
  * Slide-in panel for GitHub issues (mode="issues") and pull requests
  * (mode="pulls"). The list creates new items; clicking one opens an in-app
  * detail view with comments, reviews and lifecycle controls (close/reopen,
  * edit, delete, merge, approve/request changes).
  */
-export default function GitHubPanel({ mode, project }) {
+export default function GitHubPanel({ mode, project, onClose }) {
   const isIssues = mode === 'issues'
   const endpoint = isIssues ? 'issues' : 'pulls'
   const base = `/projects/${project.id}`
@@ -290,7 +299,10 @@ export default function GitHubPanel({ mode, project }) {
         <div className="panel-head">
           <h2>#{detail.number}</h2>
           <div>
-            <button className="btn ghost" onClick={refreshDetail} title="Refresh">Refresh</button>
+            <button className="icon-btn" onClick={refreshDetail} title="Refresh" aria-label="Refresh"><RefreshCw size={16} /></button>
+            {onClose && (
+              <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><X size={18} /></button>
+            )}
           </div>
         </div>
         <div className="panel-sub">
@@ -299,7 +311,7 @@ export default function GitHubPanel({ mode, project }) {
 
         <div className="panel-body">
           <button className="btn ghost sm detail-back" onClick={() => setDetail(null)}>
-            &lt; Back to {isIssues ? 'issues' : 'pull requests'}
+            <ChevronLeft size={15} /> Back to {isIssues ? 'issues' : 'pull requests'}
           </button>
 
           <div className="panel-card-top">
@@ -319,7 +331,9 @@ export default function GitHubPanel({ mode, project }) {
           )}
           {isIssues && detail.labels?.length > 0 && (
             <div className="panel-meta">
-              <span className="panel-labels">{detail.labels.join(', ')}</span>
+              {detail.labels.map((label) => (
+                <span key={label} className={`label-chip ${labelClass(label)}`}>{label}</span>
+              ))}
             </div>
           )}
 
@@ -341,17 +355,17 @@ export default function GitHubPanel({ mode, project }) {
                 <button className="btn primary sm" onClick={merge} disabled={detailBusy}>
                   {detailBusy ? 'Working…' : 'Merge'}
                 </button>
-                <button className="btn sm" onClick={() => submitReview('APPROVE')} disabled={detailBusy}>
+                <button className="btn success sm" onClick={() => submitReview('APPROVE')} disabled={detailBusy}>
                   Approve
                 </button>
-                <button className="btn sm" onClick={() => submitReview('REQUEST_CHANGES')} disabled={detailBusy}>
+                <button className="btn warn sm" onClick={() => submitReview('REQUEST_CHANGES')} disabled={detailBusy}>
                   Request changes
                 </button>
               </>
             )}
 
             {isIssues && (
-              <button className="btn sm run-cancel" onClick={deleteIssue} disabled={detailBusy}>
+              <button className="btn danger sm" onClick={deleteIssue} disabled={detailBusy}>
                 {deleteArmed ? 'Confirm delete' : 'Delete'}
               </button>
             )}
@@ -450,15 +464,18 @@ export default function GitHubPanel({ mode, project }) {
         <h2>{isIssues ? 'Issues' : 'Pull Requests'}</h2>
         <div>
           {!creating && (
-            <button className="panel-add" onClick={openForm} title={isIssues ? 'New issue' : 'New pull request'}>
-              +
+            <button className="icon-btn accent" onClick={openForm} title={isIssues ? 'New issue' : 'New pull request'} aria-label={isIssues ? 'New issue' : 'New pull request'}>
+              <Plus size={17} />
             </button>
           )}
-          <button className="btn ghost" onClick={load} title="Refresh">Refresh</button>
+          <button className="icon-btn" onClick={load} title="Refresh" aria-label="Refresh"><RefreshCw size={16} /></button>
           {creating && (
-            <button className="btn ghost" onClick={() => { setCreating(false); setFormError('') }} title="Cancel">
+            <button className="btn ghost sm" onClick={() => { setCreating(false); setFormError('') }} title="Cancel">
               Cancel
             </button>
+          )}
+          {onClose && (
+            <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><X size={18} /></button>
           )}
         </div>
       </div>
@@ -547,7 +564,11 @@ export default function GitHubPanel({ mode, project }) {
               <div className="panel-title">{it.title}</div>
               <div className="panel-meta">
                 {isIssues && it.labels?.length > 0 && (
-                  <span className="panel-labels">{it.labels.join(', ')}</span>
+                  <span className="panel-labels">
+                    {it.labels.map((label) => (
+                      <span key={label} className={`label-chip ${labelClass(label)}`}>{label}</span>
+                    ))}
+                  </span>
                 )}
                 {!isIssues && (
                   <span className="panel-labels">
@@ -555,11 +576,9 @@ export default function GitHubPanel({ mode, project }) {
                     {it.isDraft ? ' · draft' : ''}
                   </span>
                 )}
-                {it.author && <span>by {it.author}</span>}
-                {/* Show TaskFlow account name alongside GitHub author */}
                 {it.author && (
                   <span className="panel-taskflow-author">
-                    {project.repoOwner ? ', from project' : ''}
+                    by {it.author}{project.repoOwner ? ' · from project' : ''}
                   </span>
                 )}
                 {isIssues && it.comments > 0 && (

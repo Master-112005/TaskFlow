@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
+import { ArrowRight } from '../components/Icons'
 
 export default function UserHomePage() {
   const { user } = useAuth()
@@ -42,7 +43,7 @@ export default function UserHomePage() {
   return (
     <div className="home-page">
       <header className="top-bar">
-        <span className="logo-link" onClick={() => navigate('/home')} title="Go to home">TaskFlow</span>
+        <Link className="logo-link" to="/home" title="Go to home">TaskFlow</Link>
         <ProfileMenu />
       </header>
 
@@ -59,10 +60,14 @@ export default function UserHomePage() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="e.g. 7KX2M9"
             maxLength={12}
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Project invite code"
             autoFocus
           />
           <button className="btn primary" disabled={busy || !code.trim()}>
-            {busy ? 'Joining…' : 'Enter project'}
+            {busy ? 'Joining…' : <>Enter project <ArrowRight size={15} /></>}
           </button>
         </form>
         {error && <div className="form-error">{error}</div>}
@@ -80,7 +85,7 @@ export default function UserHomePage() {
               {projects.map((p) => (
                 <button key={p.id} className="project-chip" onClick={() => navigate(`/project/${p.id}`)}>
                   {p.name}
-                  <small>{p.repoOwner}/{p.repoName}</small>
+                  <small>{p.repoOwner ? `${p.repoOwner}/${p.repoName}` : 'No repository connected yet'}</small>
                 </button>
               ))}
             </div>

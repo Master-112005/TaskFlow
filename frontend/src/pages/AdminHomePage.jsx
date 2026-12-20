@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
+import { Plus, X, Copy, Check } from '../components/Icons'
 
 export default function AdminHomePage() {
   const { user, refresh } = useAuth()
@@ -14,7 +15,7 @@ export default function AdminHomePage() {
   const [projects, setProjects] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(null)
   const [repoDialogOpen, setRepoDialogOpen] = useState(false)
   const [accounts, setAccounts] = useState(null) // linked GitHub accounts
   const [accountId, setAccountId] = useState(null) // account whose repos are shown
@@ -153,11 +154,11 @@ export default function AdminHomePage() {
     }
   }
 
-  async function copyCode(code) {
+  async function copyCode(code, key) {
     try {
       await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setCopied(key)
+      setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500)
     } catch {
       /* clipboard not available */
     }
@@ -167,17 +168,11 @@ export default function AdminHomePage() {
     <div className="home-page">
       <header className="top-bar">
         <div className="top-left">
-          <span
-            className="logo-link"
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate(user?.userType === 'ADMIN' ? '/admin' : '/home')}
-            title="Go to home"
-          >TaskFlow</span>
+          <Link className="logo-link" to={user?.userType === 'ADMIN' ? '/admin' : '/home'} title="Go to home">TaskFlow</Link>
         </div>
         <div className="top-right">
-          <button className="btn sm" onClick={openRepoDialog}>
-            New project
+          <button className="btn primary sm" onClick={openRepoDialog}>
+            <Plus size={15} /> New project
           </button>
           {(user?.role === 'MANAGER' || user?.role === 'ADMIN') && (
             <button className="btn sm" onClick={() => navigate('/team')}>
@@ -190,7 +185,7 @@ export default function AdminHomePage() {
 
       <main className="home-center wide">
         <h1>Hello {user?.name}</h1>
-        {error && <div className="form-error">{error}</div>}
+        {error && !repoDialogOpen && <div className="form-error">{error}</div>}
         {!connected && (
           <>
             <p className="home-sub">Connect GitHub to link a repository — or create a project without one and let your team lead connect it later</p>
@@ -216,7 +211,9 @@ export default function AdminHomePage() {
                       ? 'Choose a GitHub account'
                       : `Pick the project${repos ? ` (${repos.length} repositories)` : ''}`}
                 </h2>
-                <button className="btn ghost" onClick={() => setRepoDialogOpen(false)}>Close</button>
+                <button className="icon-btn" onClick={() => setRepoDialogOpen(false)} title="Close" aria-label="Close">
+                  <X size={18} />
+                </button>
               </div>
 
               {manualOpen ? (
@@ -313,8 +310,8 @@ export default function AdminHomePage() {
             <p>Share this code with your team members:</p>
             <div className="code-display">
               <span className="code-value">{created.inviteCode}</span>
-              <button className="btn ghost" onClick={() => copyCode(created.inviteCode)}>
-                {copied ? 'Copied!' : 'Copy'}
+              <button className="btn ghost sm" onClick={() => copyCode(created.inviteCode, 'created')}>
+                {copied === 'created' ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
               </button>
             </div>
             {!created.repoOwner && (
@@ -337,11 +334,18 @@ export default function AdminHomePage() {
                     <small>{p.repoOwner ? `${p.repoOwner}/${p.repoName}` : 'No repository connected yet'}</small>
                   </div>
                   <div className="project-cell">
-                    <small>{p.memberCount} member(s)</small>
+                    <small>{p.memberCount} {p.memberCount === 1 ? 'member' : 'members'}</small>
                   </div>
                   <div className="project-cell code">
                     <code>{p.inviteCode}</code>
-                    <button className="btn ghost" onClick={() => copyCode(p.inviteCode)}>Copy</button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => copyCode(p.inviteCode, p.id)}
+                      title="Copy invite code"
+                      aria-label="Copy invite code"
+                    >
+                      {copied === p.id ? <Check size={15} /> : <Copy size={15} />}
+                    </button>
                   </div>
                   <button className="btn primary sm" onClick={() => navigate(`/project/${p.id}`)}>
                     Open

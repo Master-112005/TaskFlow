@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import api, { ROLE_LABELS, errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
 import { UserAvatar } from '../components/Avatar'
+import { ArrowLeft } from '../components/Icons'
 
 /**
  * Manager's team panel: every team lead on the left; on the right, the members
@@ -37,15 +38,17 @@ export default function TeamPanelPage() {
     <div className="home-page">
       <header className="top-bar">
         <div className="top-left">
-          <button className="back-circle" onClick={() => navigate(-1)} title="Go back">&lt;</button>
-          <span className="logo-link" onClick={() => navigate(user?.userType === 'ADMIN' ? '/admin' : '/home')} title="Go to home">Team panel</span>
+          <button className="back-btn" onClick={() => navigate(-1)} title="Go back" aria-label="Go back">
+            <ArrowLeft size={18} />
+          </button>
+          <Link className="logo-link" to={user?.userType === 'ADMIN' ? '/admin' : '/home'} title="Go to home">TaskFlow</Link>
         </div>
         <ProfileMenu />
       </header>
 
       <main className="team-wrap">
         <h1>Team structure</h1>
-        <p className="home-sub">Select a team lead on the left to see their members on the right</p>
+        <p className="home-sub">Select a team lead to see their members</p>
 
         {error && <div className="form-error">{error}</div>}
 
@@ -80,7 +83,10 @@ export default function TeamPanelPage() {
                   <div className="lead-info">
                     <strong>{l.name}</strong>
                     <small>{l.email}</small>
-                    <small>{l.projectCount} project(s) · {l.memberCount} member(s)</small>
+                    <small>
+                      {l.projectCount} {l.projectCount === 1 ? 'project' : 'projects'} ·{' '}
+                      {l.memberCount} {l.memberCount === 1 ? 'member' : 'members'}
+                    </small>
                   </div>
                 </button>
               ))}

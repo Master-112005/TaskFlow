@@ -3,20 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { ROLE_LABELS, formatWhen, errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
-import { UserAvatar } from '../components/Avatar'
-
-/** Small trash-can SVG for the project delete button. */
-function DustbinIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6M14 11v6" />
-      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-    </svg>
-  )
-}
+import { UserAvatar, AVATAR_KEYS, AvatarImage } from '../components/Avatar'
+import { ArrowLeft, X, Trash } from '../components/Icons'
 
 export default function ProfilePage() {
   const { user, refresh } = useAuth()
@@ -28,6 +16,13 @@ export default function ProfilePage() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+  const [avatarError, setAvatarError] = useState('')
+  // password change: collapsed behind a button until clicked
+  const [pwOpen, setPwOpen] = useState(false)
+  const [pwBusy, setPwBusy] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwSaved, setPwSaved] = useState(false)
 
   // linked GitHub / LinkedIn accounts (all users — normal users get 1 GitHub account, admins 3)
   const isAdmin = user?.userType === 'ADMIN'
@@ -111,27 +106,71 @@ export default function ProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Pick an avatar on the profile page: saved immediately, click again to clear.
+  async function chooseAvatar(key) {
+    if (savingAvatar) return
+    const next = user?.avatar === key ? '' : key
+    setSavingAvatar(true)
+    setAvatarError('')
+    try {
+      await api.put('/auth/profile', { name: user.name, avatar: next })
+      await refresh()
+    } catch (err) {
+      setAvatarError(errorMessage(err))
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
+
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     setSaved(false)
     try {
-      await api.put('/auth/profile', {
-        name: name.trim(),
-        currentPassword: currentPassword || undefined,
-        newPassword: newPassword || undefined
-        // avatar is not sent here: it is chosen from the profile-icon dropdown
-      })
+      await api.put('/auth/profile', { name: name.trim() })
       await refresh()
-      setCurrentPassword('')
-      setNewPassword('')
       setSaved(true)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
       setBusy(false)
     }
+  }
+
+  async function submitPassword(e) {
+    e.preventDefault()
+    setPwBusy(true)
+    setPwError('')
+    setPwSaved(false)
+    try {
+      await api.put('/auth/profile', {
+        name: user?.name,
+        currentPassword,
+        newPassword
+      })
+      setCurrentPassword('')
+      setNewPassword('')
+      setPwOpen(false)
+      setPwSaved(true)
+    } catch (err) {
+      setPwError(errorMessage(err))
+    } finally {
+      setPwBusy(false)
+    }
+  }
+
+  function openPassword() {
+    setPwSaved(false)
+    setPwError('')
+    setPwOpen(true)
+  }
+
+  function closePassword() {
+    setCurrentPassword('')
+    setNewPassword('')
+    setPwError('')
+    setPwOpen(false)
   }
 
   // Start the GitHub OAuth flow to link one more account; come back to this page.
@@ -243,7 +282,9 @@ export default function ProfilePage() {
     <div className="home-page">
       <header className="top-bar">
         <div className="top-left">
-          <button className="back-circle" onClick={() => navigate(-1)} title="Go back">&lt;</button>
+          <button className="back-btn" onClick={() => navigate(-1)} title="Go back" aria-label="Go back">
+            <ArrowLeft size={18} />
+          </button>
           <Link className="logo-link" to={isAdmin ? '/admin' : '/home'} title="Go to home">TaskFlow</Link>
         </div>
         <ProfileMenu />
@@ -261,6 +302,32 @@ export default function ProfilePage() {
           <div className="profile-card">
             <aside className="profile-side">
               <UserAvatar name={name} avatar={user?.avatar} className="xl" />
+              <div className="profile-avatar-picker" role="group" aria-label="Choose avatar">
+                {AVATAR_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`avatar-option ${user?.avatar === key ? 'selected' : ''}`}
+                    onClick={() => chooseAvatar(key)}
+                    disabled={savingAvatar}
+                    title={user?.avatar === key ? 'Back to initials' : 'Use this avatar'}
+                    aria-label={user?.avatar === key ? 'Use initials instead' : 'Use this avatar'}
+                  >
+                    <AvatarImage id={key} />
+                  </button>
+                ))}
+              </div>
+              {user?.avatar && (
+                <button
+                  type="button"
+                  className="avatar-reset"
+                  onClick={() => chooseAvatar(user.avatar)}
+                  disabled={savingAvatar}
+                >
+                  Use initials instead
+                </button>
+              )}
+              {avatarError && <div className="form-error">{avatarError}</div>}
               <h2 className="profile-side-name">{name}</h2>
               <div className="profile-side-email">{user?.email}</div>
               <div className="profile-side-badges">
@@ -273,45 +340,78 @@ export default function ProfilePage() {
                 <div className="profile-side-since">Member since {formatWhen(user.createdAt)}</div>
               )}
             </aside>
-            <form className="profile-form" onSubmit={submit}>
-              <h3 className="team-heading">Account details</h3>
-              <label>Name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
+            <div className="profile-form">
+              <form className="account-form" onSubmit={submit}>
+                <h3 className="team-heading">Account details</h3>
+                <label htmlFor="profile-name">Name</label>
+                <input
+                  id="profile-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  minLength={2}
+                />
 
-              <label>Email</label>
-              <input value={user?.email || ''} disabled />
-              <p className="hint">Email is your login and cannot be changed.</p>
+                <label htmlFor="profile-email">Email</label>
+                <input id="profile-email" value={user?.email || ''} disabled />
+                <p className="hint">Email is your login and cannot be changed.</p>
 
-              <label>Role</label>
-              <input value={ROLE_LABELS[user?.role] || user?.role || ''} disabled />
+                {saved && <p className="profile-saved">Profile saved.</p>}
+                {error && <div className="form-error">{error}</div>}
 
-              <h3 className="team-heading">Change password</h3>
-              <label>Current password</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Needed only when changing the password"
-                autoComplete="current-password"
-              />
+                <button className="btn primary" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save changes'}
+                </button>
+              </form>
 
-              <label>New password</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Leave empty to keep your current password"
-                minLength={6}
-                autoComplete="new-password"
-              />
+              <section className="password-section">
+                <h3 className="team-heading">Change password</h3>
+                {!pwOpen ? (
+                  <>
+                    {pwSaved && <p className="profile-saved">Password changed.</p>}
+                    <button type="button" className="btn" onClick={openPassword}>
+                      Change password
+                    </button>
+                  </>
+                ) : (
+                  <form className="password-form" onSubmit={submitPassword}>
+                    <label htmlFor="current-password">Current password</label>
+                    <input
+                      id="current-password"
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter your current password"
+                      autoComplete="current-password"
+                      required
+                    />
 
-              {saved && <p className="profile-saved">Profile saved.</p>}
-              {error && <div className="form-error">{error}</div>}
+                    <label htmlFor="new-password">New password</label>
+                    <input
+                      id="new-password"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="At least 6 characters"
+                      minLength={6}
+                      autoComplete="new-password"
+                      required
+                    />
 
-              <button className="btn primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Save changes'}
-              </button>
-            </form>
+                    {pwError && <div className="form-error">{pwError}</div>}
+
+                    <div className="password-actions">
+                      <button className="btn primary" disabled={pwBusy}>
+                        {pwBusy ? 'Saving…' : 'OK'}
+                      </button>
+                      <button type="button" className="btn ghost" onClick={closePassword} disabled={pwBusy}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </section>
+            </div>
           </div>
 
           {/* right column: linked accounts, with created projects below them */}
@@ -411,8 +511,9 @@ export default function ProfilePage() {
                     }
                     disabled={removingId === a.id}
                     onClick={() => requestRemoveAccount(a)}
+                    aria-label={`Remove ${a.provider === 'LINKEDIN' ? 'this LinkedIn profile' : a.username}`}
                   >
-                    ×
+                    <X size={13} />
                   </button>
                 </div>
               ))}
@@ -424,7 +525,7 @@ export default function ProfilePage() {
                       ? 'this LinkedIn profile'
                       : `the GitHub account ${warnAccount.username}`}
                     ? Issues and pull requests you made with it will fall back to the project's
-                    account. Press OK, then press × again to remove.
+                    account. Press OK, then click remove again to delete it.
                   </span>
                   <button className="btn sm warn-ok" onClick={confirmRemoveAccount}>OK</button>
                 </div>
@@ -472,7 +573,7 @@ export default function ProfilePage() {
                     disabled={deletingProjectId === p.id}
                     onClick={() => requestDeleteProject(p)}
                   >
-                    <DustbinIcon />
+                    <Trash size={14} />
                   </button>
                 </div>
               ))}

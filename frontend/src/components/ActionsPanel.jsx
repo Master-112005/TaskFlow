@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import api, { formatWhen, errorMessage } from '../api'
+import { X, RefreshCw, Plus } from './Icons'
 
 // Last workflows + runs shown per project: re-opening the panel shows them instantly
 // while the fresh data loads in the background.
@@ -199,12 +200,13 @@ export default function ActionsPanel({ project, onClose }) {
         <h2>Actions</h2>
         <div>
           {!formOpen && (
-            <button className="panel-add" onClick={openForm} title="Run workflow">+</button>
+            <button className="icon-btn accent" onClick={openForm} title="Run workflow" aria-label="Run workflow"><Plus size={17} /></button>
           )}
-          <button className="btn ghost" onClick={load} title="Refresh">Refresh</button>
+          <button className="icon-btn" onClick={load} title="Refresh" aria-label="Refresh"><RefreshCw size={16} /></button>
           {formOpen && (
-            <button className="btn ghost" onClick={closeForm} title="Cancel">Cancel</button>
+            <button className="btn ghost sm" onClick={closeForm} title="Cancel">Cancel</button>
           )}
+          <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><X size={18} /></button>
         </div>
       </div>
       <div className="panel-sub">
@@ -233,7 +235,7 @@ export default function ActionsPanel({ project, onClose }) {
               </span>
               <span className="workflow-name" title={wf.path || ''}>{wf.name}</span>
               <button
-                className="btn sm"
+                className={`btn sm ${wf.state === 'disabled' ? 'success' : 'warn'}`}
                 onClick={() => toggleWorkflow(wf)}
                 disabled={busyWorkflowId === wf.id}
               >
@@ -322,7 +324,7 @@ export default function ActionsPanel({ project, onClose }) {
                 </button>
               ) : (
                 <button
-                  className="btn sm run-cancel"
+                  className="btn sm warn"
                   onClick={() => act('cancel', r)}
                   disabled={busyRunId === r.id}
                   title="Cancel this run"
@@ -336,7 +338,7 @@ export default function ActionsPanel({ project, onClose }) {
                 </a>
               )}
               <button
-                className="btn sm run-cancel"
+                className="btn sm danger"
                 onClick={() => deleteRun(r)}
                 disabled={busyRunId === r.id}
                 title="Delete this run and its logs"
