@@ -95,7 +95,9 @@ export default function ProjectPage() {
   }
 
   // Section nav: same items/icons are used by the desktop sidebar and the
-  // phone bottom tab bar (Chat, Issues, Pulls, Actions, Requests for admins, Team)
+  // phone bottom tab bar (Chat, Issues, Pulls, Actions, Requests for admins).
+  // Phones also have a Team tab; on desktop the team panel sits in a
+  // permanent right-hand column instead.
   function openView(view) {
     if (view === 'team') {
       setPanel(null)
@@ -146,6 +148,8 @@ export default function ProjectPage() {
     ...(isAdmin ? [{ id: 'requests', label: 'Requests', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6' }] : []),
     { id: 'team', label: 'Team', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 21c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 4.5a4 4 0 0 1 0 7M19 15.5c1.3.7 2.2 2.3 2.5 5.5' }
   ]
+  // desktop sidebar: Team lives in the right-hand team column, not in the nav
+  const desktopNavItems = navItems.filter((it) => it.id !== 'team')
   const currentView = teamOpen ? 'team' : (panel || 'chat')
 
   return (
@@ -202,7 +206,7 @@ export default function ProjectPage() {
         <aside className="desktop-nav" aria-label="Project sections">
           <div className="dn-label">Workspace</div>
           <nav className="dn-list">
-            {navItems.map((it) => (
+            {desktopNavItems.map((it) => (
               <button
                 key={it.id}
                 type="button"

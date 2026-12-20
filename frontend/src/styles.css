@@ -2368,13 +2368,15 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   }
 
   /* main workspace views */
-  .project-body:not(.view-chat) .chat-area { display: none; }
+  .project-body { min-width: 0; }
+  .project-body:not(.view-chat):not(.view-team) .chat-area { display: none; }
+  .project-body.view-team .chat-area { display: flex; }
 
-  /* chat */
+  /* chat fills the middle column */
   .chat {
     width: 100%;
-    max-width: 980px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
     padding: 24px 36px 20px;
   }
   .chat-messages { gap: 18px; padding: 12px 4px; }
@@ -2386,16 +2388,16 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   .send-btn { width: 46px; height: 46px; border-radius: 12px; }
   .mention-menu { left: 36px; right: 36px; bottom: 84px; }
 
-  /* issues / pulls / actions / requests as spacious main views */
+  /* issues / pulls / actions / requests fill the middle column (no side gap) */
   .side-panel {
     flex: 1 1 auto;
-    align-items: flex-start;
+    align-items: stretch;
     width: auto;
     min-width: 0;
     border-left: none;
     background: transparent;
   }
-  .side-panel > * { width: 100%; max-width: 960px; }
+  .side-panel > * { width: 100%; max-width: none; }
   .side-panel .panel-head { padding: 26px 32px 8px; }
   .side-panel .panel-head h2 { font-size: 21px; font-weight: 650; letter-spacing: -0.025em; }
   .side-panel .panel-head > div { gap: 4px; }
@@ -2414,69 +2416,82 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
   .side-panel .thread-title { margin-top: 18px; }
   .side-panel > .panel-form {
     width: calc(100% - 64px);
-    max-width: 896px;
-    margin: 8px 0 16px 32px;
+    margin: 8px 32px 16px;
     padding: 16px;
   }
   .side-panel > .workflow-list {
     width: calc(100% - 64px);
-    max-width: 896px;
     max-height: 260px;
-    margin: 0 0 0 32px;
+    margin: 0 32px;
     padding: 10px 16px 12px;
   }
   .side-panel > .reconnect-note,
   .side-panel > .actions-note {
     width: calc(100% - 64px);
-    max-width: 896px;
-    margin: 10px 0 10px 32px;
+    margin: 10px 32px;
   }
   .workflow-row { padding: 8px 0; font-size: 12.5px; }
   .workflow-row .btn { height: 28px; }
 
-  /* team view */
-  .team-slot { display: none; }
-  .team-slot.open {
+  /* right-hand team column (replaces the Team nav item on desktop) */
+  .team-slot {
     display: flex;
-    flex: 1 1 auto;
-    justify-content: flex-start;
+    flex: 0 0 300px;
+    width: 300px;
     min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+    background: #0b0b0d;
+  }
+  .team-slot .team-panel {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-left: none;
+    background: transparent;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .team-slot.open .team-panel {
-    display: block;
-    width: 100%;
-    max-width: 1080px;
-    border-left: none;
-    background: transparent;
-  }
-  .team-slot.open .team-scroll {
-    display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 48px;
-    align-items: start;
+  .team-slot .team-scroll {
+    display: flex;
+    flex-direction: column;
     height: auto;
-    padding: 30px 32px 48px;
+    min-height: 100%;
+    padding: 20px 14px 28px;
     overflow: visible;
   }
-  .team-slot.open .team-section { margin-bottom: 0; }
-  .team-slot.open .team-heading { margin: 0 0 14px; font-size: 11.5px; }
-  .team-slot.open .proj-detail { gap: 0; }
-  .team-slot.open .proj-row {
-    padding: 10px 0;
+  .team-slot .team-section { margin-bottom: 0; }
+  /* team members first, project details underneath */
+  .team-slot .team-section:last-child {
+    order: -1;
+    margin-bottom: 20px;
+    padding-bottom: 18px;
     border-bottom: 1px solid var(--line);
-    font-size: 12.5px;
   }
-  .team-slot.open .proj-row:first-child { padding-top: 0; }
-  .team-slot.open .proj-row:last-child { border-bottom: none; }
-  .team-slot.open .role-group { margin-bottom: 22px; }
-  .team-slot.open .role-group-head { margin-bottom: 6px; font-size: 11px; }
-  .team-slot.open .team-member { padding: 8px 10px; gap: 10px; }
-  .team-slot.open .tm-name { font-size: 13.5px; font-weight: 500; }
-  .team-slot.open .member-actions { opacity: 0; }
-  .team-slot.open .team-member:hover .member-actions,
-  .team-slot.open .team-member:focus-within .member-actions { opacity: 1; }
+  .team-slot .team-heading { margin: 0 0 12px; font-size: 11px; }
+  .team-slot .role-group { margin-bottom: 18px; }
+  .team-slot .role-group:last-child { margin-bottom: 0; }
+  .team-slot .role-group-head { margin: 0 4px 6px; font-size: 10.5px; }
+  .team-slot .team-member { padding: 7px 8px; gap: 9px; border-radius: 8px; }
+  .team-slot .tm-name { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 500; }
+  .team-slot .team-member .badge-status { flex-shrink: 0; padding: 1px 7px 1px 6px; font-size: 10px; }
+  .team-slot .member-actions { opacity: 0; }
+  .team-slot .team-member:hover .member-actions,
+  .team-slot .team-member:focus-within .member-actions { opacity: 1; }
+  .team-slot .proj-detail { gap: 0; }
+  .team-slot .proj-row {
+    padding: 7px 4px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .team-slot .proj-row:first-child { padding-top: 0; }
+  .team-slot .proj-row:last-child { border-bottom: none; }
+  .team-slot .warn-note { margin-bottom: 10px; }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .desktop-nav { flex-basis: 200px; width: 200px; }
+  .team-slot { flex-basis: 260px; width: 260px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
