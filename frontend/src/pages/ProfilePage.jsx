@@ -332,9 +332,11 @@ export default function ProfilePage() {
               <div className="profile-side-email">{user?.email}</div>
               <div className="profile-side-badges">
                 <span className={`badge ${user?.userType === 'ADMIN' ? 'badge-admin' : 'badge-normal'}`}>
-                  {user?.userType === 'ADMIN' ? 'Admin user' : 'Normal user'}
+                  {user?.userType === 'ADMIN' ? 'Team Lead' : 'Team Member'}
                 </span>
-                <span className="badge badge-role">{ROLE_LABELS[user?.role] || user?.role}</span>
+                {user?.role !== 'TEAM_LEAD' && (
+                  <span className="badge badge-role">{ROLE_LABELS[user?.role] || user?.role}</span>
+                )}
               </div>
               {user?.createdAt && (
                 <div className="profile-side-since">Member since {formatWhen(user.createdAt)}</div>

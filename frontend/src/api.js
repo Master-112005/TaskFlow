@@ -86,10 +86,11 @@ export function formatWhen(iso) {
 }
 
 export const ROLE_LABELS = {
-  FRONTEND_DEVELOPER: 'Frontend Developer',
-  BACKEND_DEVELOPER: 'Backend Developer',
-  TESTER: 'Tester',
-  DEV_TEAM: 'Dev Team',
+  FRONTEND_DEVELOPER: 'Frontend',
+  BACKEND_DEVELOPER: 'Backend',
+  TESTER: 'Testing',
+  // Stored as DEV_TEAM so existing databases (ENUM column) accept it.
+  DEV_TEAM: 'DevOps',
   TEAM_LEAD: 'Team Lead',
   ADMIN: 'Admin',
   MANAGER: 'Manager'

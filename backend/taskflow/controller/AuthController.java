@@ -26,7 +26,7 @@ import java.util.Set;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    /** Roles a NORMAL user (developer/tester/dev team) can pick. */
+    /** Roles a NORMAL user (team member: frontend, backend, testing, DevOps) can pick. */
     private static final Set<Role> NORMAL_ROLES = Set.of(
             Role.FRONTEND_DEVELOPER, Role.BACKEND_DEVELOPER, Role.TESTER, Role.DEV_TEAM);
 

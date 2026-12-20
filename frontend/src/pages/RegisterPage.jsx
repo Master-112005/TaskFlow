@@ -1,27 +1,29 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import api, { ROLE_LABELS, errorMessage } from '../api'
+import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import AuthAside from '../components/AuthAside'
 
-const NORMAL_ROLES = ['FRONTEND_DEVELOPER', 'BACKEND_DEVELOPER', 'TESTER', 'DEV_TEAM']
-const ADMIN_ROLES = ['TEAM_LEAD', 'ADMIN', 'MANAGER']
+const MEMBER_ROLES = [
+  { value: 'FRONTEND_DEVELOPER', label: 'Frontend' },
+  { value: 'BACKEND_DEVELOPER', label: 'Backend' },
+  { value: 'TESTER', label: 'Testing' },
+  { value: 'DEV_TEAM', label: 'DevOps' }
+]
 
 export default function RegisterPage() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
-  const [userType, setUserType] = useState('NORMAL')
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'FRONTEND_DEVELOPER' })
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    accountType: 'TEAM_MEMBER',
+    specialization: 'FRONTEND_DEVELOPER'
+  })
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  const roles = userType === 'NORMAL' ? NORMAL_ROLES : ADMIN_ROLES
-
-  function changeType(type) {
-    setUserType(type)
-    setForm((f) => ({ ...f, role: type === 'NORMAL' ? 'FRONTEND_DEVELOPER' : 'TEAM_LEAD' }))
-  }
 
   function set(key, value) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -32,9 +34,16 @@ export default function RegisterPage() {
     setBusy(true)
     setError('')
     try {
-      const { data } = await api.post('/auth/register', { ...form, userType })
+      const isLead = form.accountType === 'TEAM_LEAD'
+      const { data } = await api.post('/auth/register', {
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        userType: isLead ? 'ADMIN' : 'NORMAL',
+        role: isLead ? 'TEAM_LEAD' : form.specialization
+      })
       signIn(data)
-      // A normal user must connect GitHub before entering projects — first
+      // A team member must connect GitHub before entering projects — first
       // sign-in goes to the profile's connect prompt, then straight home.
       if (data.user.userType === 'NORMAL' && !data.user.githubConnected) {
         navigate('/profile?connect=first', { replace: true })
@@ -55,27 +64,6 @@ export default function RegisterPage() {
         <form className="auth-card" onSubmit={submit}>
           <h1 className="logo">TaskFlow</h1>
           <p className="auth-sub">Create your account</p>
-
-          <div className="toggle-row" role="group" aria-label="Account type">
-            <button
-              type="button"
-              className={`toggle ${userType === 'NORMAL' ? 'on' : ''}`}
-              aria-pressed={userType === 'NORMAL'}
-              onClick={() => changeType('NORMAL')}
-            >
-              Normal user
-              <small>Developer, Tester, Dev team</small>
-            </button>
-            <button
-              type="button"
-              className={`toggle ${userType === 'ADMIN' ? 'on' : ''}`}
-              aria-pressed={userType === 'ADMIN'}
-              onClick={() => changeType('ADMIN')}
-            >
-              Admin user
-              <small>Team lead, Admin, Manager</small>
-            </button>
-          </div>
 
           <label htmlFor="reg-name">Name</label>
           <input
@@ -118,12 +106,30 @@ export default function RegisterPage() {
             </button>
           </div>
 
-          <label htmlFor="reg-role">{userType === 'NORMAL' ? 'What do you do?' : 'Your position'}</label>
-          <select id="reg-role" value={form.role} onChange={(e) => set('role', e.target.value)}>
-            {roles.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
+          <label htmlFor="reg-account-type">You are a</label>
+          <select
+            id="reg-account-type"
+            value={form.accountType}
+            onChange={(e) => set('accountType', e.target.value)}
+          >
+            <option value="TEAM_MEMBER">Team Member</option>
+            <option value="TEAM_LEAD">Team Lead</option>
           </select>
+
+          {form.accountType === 'TEAM_MEMBER' && (
+            <>
+              <label htmlFor="reg-specialization">Team</label>
+              <select
+                id="reg-specialization"
+                value={form.specialization}
+                onChange={(e) => set('specialization', e.target.value)}
+              >
+                {MEMBER_ROLES.map((r) => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </select>
+            </>
+          )}
 
           {error && <div className="form-error">{error}</div>}
 

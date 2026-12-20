@@ -1,7 +1,7 @@
 package taskflow.model;
 
 public enum Role {
-    // Normal users (developers, testers, dev team)
+    // Normal users (team members: frontend, backend, testing, DevOps)
     FRONTEND_DEVELOPER,
     BACKEND_DEVELOPER,
     TESTER,

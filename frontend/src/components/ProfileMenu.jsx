@@ -84,7 +84,9 @@ export default function ProfileMenu() {
               </div>
               <div className="profile-email">{user?.email}</div>
               <span className={`badge ${user?.userType === 'ADMIN' ? 'badge-admin' : 'badge-normal'}`}>
-                {user?.userType === 'ADMIN' ? 'Admin user' : 'Normal user'} · {ROLE_LABELS[user?.role] || user?.role}
+                {user?.userType === 'ADMIN'
+                  ? (user?.role === 'TEAM_LEAD' ? 'Team Lead' : `Admin · ${ROLE_LABELS[user?.role] || user?.role}`)
+                  : `Team Member · ${ROLE_LABELS[user?.role] || user?.role}`}
               </span>
             </div>
           </div>

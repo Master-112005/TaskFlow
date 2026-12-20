@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../AuthContext'
 import ProfileMenu from '../components/ProfileMenu'
+import ProjectBoard from '../components/ProjectBoard'
 import { Plus, X, Copy, Check } from '../components/Icons'
 
 export default function AdminHomePage() {
@@ -326,38 +327,13 @@ export default function AdminHomePage() {
           </section>
         )}
 
-        {projects.length > 0 && (
-          <section className="admin-panel">
-            <h2>Your projects</h2>
-            <div className="project-table">
-              {projects.map((p) => (
-                <div key={p.id} className="project-row">
-                  <div className="project-cell main">
-                    <strong>{p.name}</strong>
-                    <small>{p.repoOwner ? `${p.repoOwner}/${p.repoName}` : 'No repository connected yet'}</small>
-                  </div>
-                  <div className="project-cell">
-                    <small>{p.memberCount} {p.memberCount === 1 ? 'member' : 'members'}</small>
-                  </div>
-                  <div className="project-cell code">
-                    <code>{p.inviteCode}</code>
-                    <button
-                      className="icon-btn"
-                      onClick={() => copyCode(p.inviteCode, p.id)}
-                      title="Copy invite code"
-                      aria-label="Copy invite code"
-                    >
-                      {copied === p.id ? <Check size={15} /> : <Copy size={15} />}
-                    </button>
-                  </div>
-                  <button className="btn primary sm" onClick={() => navigate(`/project/${p.id}`)}>
-                    Open
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <ProjectBoard
+          projects={projects}
+          setProjects={setProjects}
+          canManage
+          focusId={created?.id}
+          onOpen={(p) => navigate(`/project/${p.id}`)}
+        />
       </main>
     </div>
   )
