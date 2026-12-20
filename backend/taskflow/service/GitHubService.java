@@ -282,13 +282,22 @@ public class GitHubService {
         return fallback;
     }
 
-    /** Create an issue in the repo. */
-    public IssueDto createIssue(String owner, String repo, String token, String title, String body) {
+    /** Create an issue in the repo, optionally with labels. */
+    public IssueDto createIssue(String owner, String repo, String token, String title, String body,
+                                List<String> labels) {
         requireRepo(owner, repo);
-        String json = String.format(
-                "{\"title\":%s,\"body\":%s}",
-                mapper.valueToTree(title), mapper.valueToTree(body));
-        return IssueDto.from(postJson("/repos/" + owner + "/" + repo + "/issues", token, json));
+        try {
+            var json = mapper.createObjectNode();
+            json.put("title", title);
+            json.put("body", body == null ? "" : body);
+            if (labels != null && !labels.isEmpty()) {
+                json.set("labels", mapper.valueToTree(labels));
+            }
+            return IssueDto.from(postJson("/repos/" + owner + "/" + repo + "/issues", token,
+                    mapper.writeValueAsString(json)));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not build the issue");
+        }
     }
 
     // ------------------------------------------------------------------
@@ -351,15 +360,39 @@ public class GitHubService {
         return branches;
     }
 
-    /** Open a pull request from head into base. */
+    /** Open a pull request from head into base, optionally with labels. */
     public PullDto createPull(String owner, String repo, String token,
-                              String title, String head, String base, String body, boolean draft) {
+                              String title, String head, String base, String body, boolean draft,
+                              List<String> labels) {
         requireRepo(owner, repo);
         String json = String.format(
                 "{\"title\":%s,\"head\":%s,\"base\":%s,\"body\":%s,\"draft\":%b}",
                 mapper.valueToTree(title), mapper.valueToTree(head),
                 mapper.valueToTree(base), mapper.valueToTree(body), draft);
-        return PullDto.from(postJson("/repos/" + owner + "/" + repo + "/pulls", token, json));
+        PullDto created = PullDto.from(postJson("/repos/" + owner + "/" + repo + "/pulls", token, json));
+        if (labels != null && !labels.isEmpty()) {
+            return setPullLabels(owner, repo, created, token, labels);
+        }
+        return created;
+    }
+
+    /**
+     * Pull-request labels live on GitHub's issues endpoint (PRs share the issue
+     * numbering), so the label update goes through PATCH /issues/{number}.
+     */
+    private PullDto setPullLabels(String owner, String repo, PullDto pull, String token,
+                                  List<String> labels) {
+        try {
+            var json = mapper.createObjectNode();
+            json.set("labels", mapper.valueToTree(labels));
+            JsonNode issue = requestJson("PATCH", "/repos/" + owner + "/" + repo + "/issues/" + pull.number(),
+                    token, mapper.writeValueAsString(json));
+            List<String> saved = new ArrayList<>();
+            issue.path("labels").forEach(l -> saved.add(l.path("name").asText()));
+            return pull.withLabels(saved);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not build the label update");
+        }
     }
 
     // ------------------------------------------------------------------
@@ -396,17 +429,22 @@ public class GitHubService {
         requestJson("PUT", "/repos/" + owner + "/" + repo + "/pulls/" + number + "/merge", token, json);
     }
 
-    /** Edit title/body and/or state (open/closed); null fields are skipped. */
+    /** Edit title/body, state (open/closed) and/or labels; null fields are skipped. */
     public PullDto updatePull(String owner, String repo, long number, String token,
-                              String state, String title, String body) {
+                              String state, String title, String body, List<String> labels) {
         requireRepo(owner, repo);
         try {
             var json = mapper.createObjectNode();
             if (state != null) json.put("state", state);
             if (title != null) json.put("title", title);
             if (body != null) json.put("body", body);
-            return PullDto.from(requestJson("PATCH", "/repos/" + owner + "/" + repo + "/pulls/" + number,
+            PullDto updated = PullDto.from(requestJson("PATCH",
+                    "/repos/" + owner + "/" + repo + "/pulls/" + number,
                     token, mapper.writeValueAsString(json)));
+            if (labels != null) {
+                return setPullLabels(owner, repo, updated, token, labels);
+            }
+            return updated;
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not build the pull-request update");
         }
@@ -513,6 +551,8 @@ public class GitHubService {
         JsonNode n = getJson("/repos/" + owner + "/" + repo + "/issues/" + number, token);
         if (n.has("pull_request")) {
             JsonNode pr = getJson("/repos/" + owner + "/" + repo + "/pulls/" + number, token);
+            List<String> labels = new ArrayList<>();
+            pr.path("labels").forEach(l -> labels.add(l.path("name").asText()));
             return new IssueDto(
                     number,
                     pr.path("title").asText(),
@@ -523,7 +563,7 @@ public class GitHubService {
                     pr.path("html_url").asText(null),
                     pr.path("body").asText(null),
                     0,
-                    List.of());
+                    labels);
         }
         return IssueDto.from(n);
     }

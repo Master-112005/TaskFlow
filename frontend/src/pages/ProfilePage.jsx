@@ -128,8 +128,10 @@ export default function ProfilePage() {
     setError('')
     setSaved(false)
     try {
-      await api.put('/auth/profile', { name: name.trim() })
+      const trimmed = name.trim()
+      await api.put('/auth/profile', { name: trimmed })
       await refresh()
+      setName(trimmed)
       setSaved(true)
     } catch (err) {
       setError(errorMessage(err))
@@ -349,7 +351,7 @@ export default function ProfilePage() {
                 <input
                   id="profile-name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => { setName(e.target.value); setSaved(false) }}
                   required
                   minLength={2}
                 />
@@ -361,9 +363,11 @@ export default function ProfilePage() {
                 {saved && <p className="profile-saved">Profile saved.</p>}
                 {error && <div className="form-error">{error}</div>}
 
-                <button className="btn primary" disabled={busy}>
-                  {busy ? 'Saving…' : 'Save changes'}
-                </button>
+                {name.trim() !== (user?.name || '') && (
+                  <button className="btn primary" disabled={busy}>
+                    {busy ? 'Saving…' : 'Save changes'}
+                  </button>
+                )}
               </form>
 
               <section className="password-section">

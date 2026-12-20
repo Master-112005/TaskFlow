@@ -37,7 +37,8 @@ public class GitHubDtos {
 
     /** Request body for creating a new issue. */
     public record CreateIssueRequest(@NotBlank @Size(max = 256) String title,
-                                     @Size(max = 65000) String body) {
+                                     @Size(max = 65000) String body,
+                                     @Size(max = 100) List<String> labels) {
     }
 
     /** Request body for opening a pull request. */
@@ -47,7 +48,8 @@ public class GitHubDtos {
             @NotBlank @Size(max = 250) String base,
             @Size(max = 65000) String body,
             /** Boolean (not primitive) so an omitted "draft" can't fail JSON deserialization. */
-            Boolean draft) {
+            Boolean draft,
+            @Size(max = 100) List<String> labels) {
     }
 
     /** A branch of the project's repo (base/head pickers in the pull-request form). */
@@ -136,7 +138,8 @@ public class GitHubDtos {
     /** Partial pull-request edit: a null field is left unchanged. */
     public record UpdatePullRequest(String state,
                                     @Size(max = 256) String title,
-                                    @Size(max = 65000) String body) {
+                                    @Size(max = 65000) String body,
+                                    @Size(max = 100) List<String> labels) {
     }
 
     public record CreateCommentRequest(@NotBlank @Size(max = 65000) String body) {
@@ -173,8 +176,12 @@ public class GitHubDtos {
 
     public record PullDto(long number, String title, String state, String author,
                           String createdAt, String htmlUrl, String body,
-                          String headBranch, String baseBranch, boolean isDraft) {
+                          String headBranch, String baseBranch, boolean isDraft,
+                          String updatedAt, boolean merged, String mergedAt, List<String> labels) {
         public static PullDto from(JsonNode n) {
+            List<String> labels = new ArrayList<>();
+            n.path("labels").forEach(l -> labels.add(l.path("name").asText()));
+            String mergedAt = n.path("merged_at").isNull() ? null : n.path("merged_at").asText(null);
             return new PullDto(
                     n.path("number").asLong(),
                     n.path("title").asText(),
@@ -185,7 +192,18 @@ public class GitHubDtos {
                     n.path("body").asText(null),
                     n.path("head").path("ref").asText(null),
                     n.path("base").path("ref").asText(null),
-                    n.path("draft").asBoolean(false));
+                    n.path("draft").asBoolean(false),
+                    n.path("updated_at").asText(null),
+                    n.path("merged").asBoolean(mergedAt != null),
+                    mergedAt,
+                    labels);
+        }
+
+        /** Same pull request with a freshly saved label list. */
+        public PullDto withLabels(List<String> newLabels) {
+            return new PullDto(number, title, state, author, createdAt, htmlUrl, body,
+                    headBranch, baseBranch, isDraft, updatedAt, merged, mergedAt,
+                    newLabels == null ? List.of() : newLabels);
         }
     }
 }

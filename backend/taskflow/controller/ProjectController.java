@@ -455,9 +455,10 @@ public class ProjectController {
         Project project = access.requireAccess(id, user);
         String title = request.title().trim();
         String body = request.body() == null ? "" : request.body().trim();
+        List<String> labels = cleanLabels(request.labels());
         return withProjectFallback(user, project,
-                () -> gitHub.createIssue(project.getRepoOwner(), project.getRepoName(), user.getGithubToken(), title, body),
-                () -> gitHub.createIssue(project.getRepoOwner(), project.getRepoName(), project.getGithubToken(), title, body));
+                () -> gitHub.createIssue(project.getRepoOwner(), project.getRepoName(), user.getGithubToken(), title, body, labels),
+                () -> gitHub.createIssue(project.getRepoOwner(), project.getRepoName(), project.getGithubToken(), title, body, labels));
     }
 
     /** Comments on one issue (oldest first). */
@@ -501,10 +502,7 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The title cannot be empty");
         }
         String body = request.body();
-        List<String> labels = request.labels();
-        if (labels != null && labels.stream().anyMatch(l -> l == null || l.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Label names cannot be empty");
-        }
+        List<String> labels = cleanLabels(request.labels());
         return withProjectFallback(user, project,
                 () -> gitHub.updateIssue(project.getRepoOwner(), project.getRepoName(), number,
                         user.getGithubToken(), state, title, body, labels),
@@ -686,9 +684,10 @@ public class ProjectController {
         String base = request.base().trim();
         String body = request.body() == null ? "" : request.body().trim();
         boolean draft = Boolean.TRUE.equals(request.draft());
+        List<String> labels = cleanLabels(request.labels());
         return withProjectFallback(user, project,
-                () -> gitHub.createPull(project.getRepoOwner(), project.getRepoName(), user.getGithubToken(), title, head, base, body, draft),
-                () -> gitHub.createPull(project.getRepoOwner(), project.getRepoName(), project.getGithubToken(), title, head, base, body, draft));
+                () -> gitHub.createPull(project.getRepoOwner(), project.getRepoName(), user.getGithubToken(), title, head, base, body, draft, labels),
+                () -> gitHub.createPull(project.getRepoOwner(), project.getRepoName(), project.getGithubToken(), title, head, base, body, draft, labels));
     }
 
     /** Comments on a pull request (GitHub serves PR comments from the issues endpoint). */
@@ -791,11 +790,12 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The title cannot be empty");
         }
         String body = request.body();
+        List<String> labels = cleanLabels(request.labels());
         return withProjectFallback(user, project,
                 () -> gitHub.updatePull(project.getRepoOwner(), project.getRepoName(), number,
-                        user.getGithubToken(), state, title, body),
+                        user.getGithubToken(), state, title, body, labels),
                 () -> gitHub.updatePull(project.getRepoOwner(), project.getRepoName(), number,
-                        project.getGithubToken(), state, title, body));
+                        project.getGithubToken(), state, title, body, labels));
     }
 
     /**
@@ -868,6 +868,17 @@ public class ProjectController {
         return readWithFallback(user, project,
                 () -> gitHub.listPulls(project.getRepoOwner(), project.getRepoName(), project.getGithubToken()),
                 () -> gitHub.listPulls(project.getRepoOwner(), project.getRepoName(), user.getGithubToken()));
+    }
+
+    /** Trim + de-duplicate label names; rejects blank entries. */
+    private List<String> cleanLabels(List<String> labels) {
+        if (labels == null) {
+            return null;
+        }
+        if (labels.stream().anyMatch(l -> l == null || l.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Label names cannot be empty");
+        }
+        return labels.stream().map(String::trim).distinct().toList();
     }
 
     private void joinProject(Project project, User user) {
