@@ -6,6 +6,7 @@ import taskflow.model.User;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -44,4 +45,9 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
                                           @Param("me") User me,
                                           @Param("other") User other,
                                           @Param("after") Long after);
+
+    /** Bulk removal when a project is deleted (one statement instead of row-by-row deletes). */
+    @Modifying
+    @Query("delete from Message m where m.project.id = :projectId")
+    int deleteAllByProjectId(@Param("projectId") Long projectId);
 }

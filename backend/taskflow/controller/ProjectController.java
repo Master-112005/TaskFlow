@@ -32,6 +32,7 @@ import taskflow.model.Role;
 import taskflow.model.User;
 import taskflow.repository.JoinRequestRepository;
 import taskflow.repository.LinkedGithubAccountRepository;
+import taskflow.repository.MessageRepository;
 import taskflow.repository.ProjectMemberRepository;
 import taskflow.repository.ProjectRepository;
 import taskflow.repository.UserRepository;
@@ -40,6 +41,7 @@ import taskflow.service.GitHubService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -60,6 +62,7 @@ public class ProjectController {
     private final ProjectMemberRepository members;
     private final JoinRequestRepository joinRequests;
     private final LinkedGithubAccountRepository linkedAccounts;
+    private final MessageRepository messages;
     private final UserRepository users;
     private final AccessService access;
     private final GitHubService gitHub;
@@ -68,11 +71,13 @@ public class ProjectController {
 
     public ProjectController(ProjectRepository projects, ProjectMemberRepository members,
                              JoinRequestRepository joinRequests, LinkedGithubAccountRepository linkedAccounts,
-                             UserRepository users, AccessService access, GitHubService gitHub) {
+                             MessageRepository messages, UserRepository users, AccessService access,
+                             GitHubService gitHub) {
         this.projects = projects;
         this.members = members;
         this.joinRequests = joinRequests;
         this.linkedAccounts = linkedAccounts;
+        this.messages = messages;
         this.users = users;
         this.access = access;
         this.gitHub = gitHub;
@@ -153,7 +158,8 @@ public class ProjectController {
     public ProjectDto attachRepo(@PathVariable long id, @Valid @RequestBody AttachRepoRequest request,
                                  Authentication auth) {
         User user = access.requireUser(auth);
-        Project project = access.requireAccess(id, user);
+        // fresh copy: this request modifies and saves the project
+        Project project = access.requireFreshAccess(id, user);
         if (!canManage(user, project)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only this project's creator or leads can connect the repository");
@@ -164,6 +170,7 @@ public class ProjectController {
         project.setRepoName(repo.name());
         project.setGithubToken(token);
         projects.save(project);
+        access.evictProject(id);
         return ProjectDto.from(project, (int) members.countByProject(project));
     }
 
@@ -180,22 +187,20 @@ public class ProjectController {
      * Removes the project, its members and its join requests. This does NOT
      * touch the GitHub repository itself — only the TaskFlow project.
      */
+    @Transactional
     @DeleteMapping("/{id}")
     public void deleteProject(@PathVariable long id, Authentication auth) {
         User user = access.requireUser(auth);
         access.requireAdmin(user);
-        Project project = projects.findById(id)
+        Project project = projects.findWithCreatorById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
         if (!project.getCreatedBy().getId().equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project creator can delete it");
         }
-        List<ProjectMember> projectMembers = members.findByProject(project);
-        members.deleteAll(projectMembers);
-        for (JoinStatus status : JoinStatus.values()) {
-            List<taskflow.model.JoinRequest> reqs =
-                    joinRequests.findByProjectAndStatusOrderByRequestedAtAsc(project, status);
-            joinRequests.deleteAll(reqs);
-        }
+        // one bulk statement per child table, in FK-safe order
+        messages.deleteAllByProjectId(id);
+        joinRequests.deleteAllByProjectId(id);
+        members.deleteAllByProjectId(id);
         projects.delete(project);
         access.evictProject(id);
     }
@@ -255,7 +260,7 @@ public class ProjectController {
                     "Connect your GitHub account first (Profile → Accounts) before entering a project");
         }
 
-        if (members.existsByProjectAndUser(project, user)) {
+        if (members.existsByProject_IdAndUser_Id(project.getId(), user.getId())) {
             return JoinResponse.joined(ProjectDto.from(project, (int) members.countByProject(project)));
         }
         if (joinRequests.findByProjectAndUserAndStatus(project, user, JoinStatus.PENDING).isEmpty()) {
@@ -393,7 +398,8 @@ public class ProjectController {
     public ProjectDto changeInviteCode(@PathVariable long id, Authentication auth) {
         User user = access.requireUser(auth);
         access.requireAdmin(user);
-        Project project = access.requireAccess(id, user);
+        // fresh copy: this request modifies and saves the project
+        Project project = access.requireFreshAccess(id, user);
         if (!canManage(user, project)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only this project's creator or leads can change the invite code");
@@ -401,6 +407,7 @@ public class ProjectController {
         String newCode = generateUniqueCode();
         project.setInviteCode(newCode);
         projects.save(project);
+        access.evictProject(id);
         return ProjectDto.from(project, (int) members.countByProject(project));
     }
 
@@ -495,6 +502,9 @@ public class ProjectController {
         }
         String body = request.body();
         List<String> labels = request.labels();
+        if (labels != null && labels.stream().anyMatch(l -> l == null || l.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Label names cannot be empty");
+        }
         return withProjectFallback(user, project,
                 () -> gitHub.updateIssue(project.getRepoOwner(), project.getRepoName(), number,
                         user.getGithubToken(), state, title, body, labels),
@@ -861,7 +871,7 @@ public class ProjectController {
     }
 
     private void joinProject(Project project, User user) {
-        if (!members.existsByProjectAndUser(project, user)) {
+        if (!members.existsByProject_IdAndUser_Id(project.getId(), user.getId())) {
             ProjectMember member = new ProjectMember();
             member.setProject(project);
             member.setUser(user);

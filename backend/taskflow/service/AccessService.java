@@ -28,6 +28,15 @@ public class AccessService {
     /** "projectId:userId" -> TRUE for recently verified members (positive results only). */
     private final TtlCache<String, Boolean> accessCache = new TtlCache<>(Duration.ofSeconds(30), 10_000);
 
+    /**
+     * Project + creator, cached for a short time. Project reads (chat polling,
+     * panel loads, issue/PR pages) all need this row; caching it removes one
+     * database round trip from almost every project request. Entries are
+     * READ-ONLY: code that changes a project loads a fresh copy through
+     * requireFreshAccess() and calls evictProject() after saving.
+     */
+    private final TtlCache<Long, Project> projectCache = new TtlCache<>(Duration.ofSeconds(30), 2_000);
+
     public AccessService(UserRepository users, UserCache userCache,
                          ProjectRepository projects, ProjectMemberRepository members) {
         this.users = users;
@@ -67,8 +76,22 @@ public class AccessService {
         }
     }
 
-    /** Creator (admin) and joined members may open a project. Loads the project with its creator. */
+    /** Creator (admin) and joined members may open a project. The project comes from a short cache. */
     public Project requireAccess(long projectId, User user) {
+        Project project = loadProject(projectId);
+        boolean creator = project.getCreatedBy().getId().equals(user.getId());
+        if (!creator && !isMember(projectId, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this project");
+        }
+        return project;
+    }
+
+    /**
+     * Same permission check as requireAccess() but always loads a FRESH project
+     * from the database. Use this when the caller is going to modify and save the
+     * project, then call evictProject() so the cached copy is dropped.
+     */
+    public Project requireFreshAccess(long projectId, User user) {
         Project project = projects.findWithCreatorById(projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
         boolean creator = project.getCreatedBy().getId().equals(user.getId());
@@ -80,23 +103,16 @@ public class AccessService {
 
     /**
      * Same permission check as requireAccess() but for hot paths (chat polling):
-     * returns a lazy reference instead of loading the project, and repeated
-     * checks within 30 seconds cost no database query at all.
+     * uses the cached project and cached membership checks, so repeated polls
+     * cost no database query for access control at all.
      */
     public Project requireAccessRef(long projectId, User user) {
-        String key = cacheKey(projectId, user.getId());
-        if (accessCache.get(key) == null) {
-            boolean allowed = projects.existsByIdAndCreatedBy_Id(projectId, user.getId())
-                    || members.existsByProject_IdAndUser_Id(projectId, user.getId());
-            if (!allowed) {
-                if (!projects.existsById(projectId)) {
-                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found");
-                }
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this project");
-            }
-            accessCache.put(key, Boolean.TRUE);
+        Project project = loadProject(projectId);
+        boolean creator = project.getCreatedBy().getId().equals(user.getId());
+        if (!creator && !isMember(projectId, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this project");
         }
-        return projects.getReferenceById(projectId);
+        return project;
     }
 
     /** Call when a member is removed so they lose access immediately. */
@@ -104,10 +120,22 @@ public class AccessService {
         accessCache.remove(cacheKey(projectId, userId));
     }
 
-    /** Call when a project is deleted. */
+    /** Call when a project is deleted or changed so cached copies are dropped. */
     public void evictProject(long projectId) {
+        projectCache.remove(projectId);
         String prefix = projectId + ":";
         accessCache.removeIf(k -> k.startsWith(prefix));
+    }
+
+    private Project loadProject(long projectId) {
+        Project cached = projectCache.get(projectId);
+        if (cached != null) {
+            return cached;
+        }
+        Project loaded = projects.findWithCreatorById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+        projectCache.put(projectId, loaded);
+        return loaded;
     }
 
     private boolean isMember(long projectId, long userId) {

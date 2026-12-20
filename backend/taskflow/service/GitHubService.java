@@ -53,7 +53,7 @@ public class GitHubService {
      * serves another's cached answer, and every successful write (create / edit /
      * merge / dispatch ...) clears the cached reads of that repository straight away.
      */
-    private final TtlCache<String, String> cache = new TtlCache<>(Duration.ofSeconds(15), 150);
+    private final TtlCache<String, JsonNode> cache = new TtlCache<>(Duration.ofSeconds(15), 400);
 
     /** How long a GET of this path may be served from cache; null = never cache. */
     private static Duration ttlFor(String path) {
@@ -61,12 +61,12 @@ public class GitHubService {
             return null; // invitation flow must always see live data
         }
         if (path.contains("/labels") || path.contains("/branches") || path.contains("/actions/workflows")) {
-            return Duration.ofSeconds(60); // rarely change
+            return Duration.ofSeconds(120); // rarely change
         }
         if (path.startsWith("/user/repos")) {
-            return Duration.ofSeconds(30);
+            return Duration.ofSeconds(60);
         }
-        return Duration.ofSeconds(15); // issues, pulls, runs, comments, reviews, single items
+        return Duration.ofSeconds(20); // issues, pulls, runs, comments, reviews, single items
     }
 
     private static String tokenFingerprint(String token) {
@@ -98,13 +98,9 @@ public class GitHubService {
         String cacheKey = null;
         if (ttl != null) {
             cacheKey = path + "|" + tokenFingerprint(token);
-            String cached = cache.get(cacheKey);
+            JsonNode cached = cache.get(cacheKey);
             if (cached != null) {
-                try {
-                    return mapper.readTree(cached);
-                } catch (IOException e) {
-                    cache.remove(cacheKey); // corrupt entry: fall through to a live request
-                }
+                return cached; // already parsed, read-only
             }
         }
 
@@ -140,7 +136,7 @@ public class GitHubService {
             }
             JsonNode parsed = mapper.readTree(response.body());
             if (cacheKey != null) {
-                cache.put(cacheKey, response.body(), ttl); // only successful answers are cached
+                cache.put(cacheKey, parsed, ttl); // only successful answers are cached
             }
             return parsed;
         } catch (IOException e) {
@@ -159,15 +155,26 @@ public class GitHubService {
         return repos;
     }
 
+    private static final java.util.regex.Pattern OWNER_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$");
+    private static final java.util.regex.Pattern REPO_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9._-]{1,100}$");
+
     /**
      * Every GitHub call needs a real owner/repo. Without this check a project whose
      * repository was never chosen would send "/repos/null/null/..." to GitHub, and a
      * public repository literally named "null/null" exists — it must never leak in.
+     * The format check also stops path/query injection through owner or repo names.
      */
     private static void requireRepo(String owner, String repo) {
         if (owner == null || owner.isBlank() || repo == null || repo.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "This project has no GitHub repository connected yet — connect one first");
+        }
+        if (!OWNER_PATTERN.matcher(owner).matches() || !REPO_PATTERN.matcher(repo).matches()
+                || ".".equals(repo) || "..".equals(repo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid GitHub repository name");
         }
     }
 

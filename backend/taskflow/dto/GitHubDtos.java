@@ -1,6 +1,8 @@
 package taskflow.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,15 +36,16 @@ public class GitHubDtos {
     }
 
     /** Request body for creating a new issue. */
-    public record CreateIssueRequest(@jakarta.validation.constraints.NotBlank String title, String body) {
+    public record CreateIssueRequest(@NotBlank @Size(max = 256) String title,
+                                     @Size(max = 65000) String body) {
     }
 
     /** Request body for opening a pull request. */
     public record CreatePullRequest(
-            @jakarta.validation.constraints.NotBlank String title,
-            @jakarta.validation.constraints.NotBlank String head,
-            @jakarta.validation.constraints.NotBlank String base,
-            String body,
+            @NotBlank @Size(max = 256) String title,
+            @NotBlank @Size(max = 250) String head,
+            @NotBlank @Size(max = 250) String base,
+            @Size(max = 65000) String body,
             /** Boolean (not primitive) so an omitted "draft" can't fail JSON deserialization. */
             Boolean draft) {
     }
@@ -86,7 +89,7 @@ public class GitHubDtos {
     }
 
     /** Request body for manually running a workflow on a branch. */
-    public record DispatchWorkflowRequest(@jakarta.validation.constraints.NotBlank String ref) {
+    public record DispatchWorkflowRequest(@NotBlank @Size(max = 250) String ref) {
     }
 
     /** One comment on an issue or pull request. */
@@ -124,18 +127,24 @@ public class GitHubDtos {
     }
 
     /** Partial issue edit: a null field is left unchanged. */
-    public record UpdateIssueRequest(String state, String title, String body, List<String> labels) {
+    public record UpdateIssueRequest(String state,
+                                     @Size(max = 256) String title,
+                                     @Size(max = 65000) String body,
+                                     @Size(max = 100) List<String> labels) {
     }
 
     /** Partial pull-request edit: a null field is left unchanged. */
-    public record UpdatePullRequest(String state, String title, String body) {
+    public record UpdatePullRequest(String state,
+                                    @Size(max = 256) String title,
+                                    @Size(max = 65000) String body) {
     }
 
-    public record CreateCommentRequest(@jakarta.validation.constraints.NotBlank String body) {
+    public record CreateCommentRequest(@NotBlank @Size(max = 65000) String body) {
     }
 
     /** event: APPROVE, REQUEST_CHANGES or COMMENT. */
-    public record CreateReviewRequest(@jakarta.validation.constraints.NotBlank String event, String body) {
+    public record CreateReviewRequest(@NotBlank @Size(max = 32) String event,
+                                      @Size(max = 65000) String body) {
     }
 
     /** mergeMethod: merge (default), squash or rebase. */

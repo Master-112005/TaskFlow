@@ -12,6 +12,7 @@ import taskflow.repository.UserRepository;
 import taskflow.security.JwtService;
 import taskflow.service.AccessService;
 import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -64,17 +65,24 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Role '" + role + "' is not allowed for a " + userType + " user");
         }
-        if (users.existsByEmail(request.email())) {
+        // Normalise first so the duplicate check matches what is actually stored.
+        String email = request.email().trim().toLowerCase();
+        if (users.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
         }
 
         User user = new User();
         user.setName(request.name().trim());
-        user.setEmail(request.email().trim().toLowerCase());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setUserType(userType);
         user.setRole(role);
-        users.save(user);
+        try {
+            users.save(user);
+        } catch (DataIntegrityViolationException e) {
+            // two registrations with the same e-mail raced past the check above
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+        }
 
         return new AuthResponse(jwtService.generateToken(user.getEmail()), ProfileDto.from(user));
     }

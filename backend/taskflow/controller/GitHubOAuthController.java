@@ -73,7 +73,7 @@ public class GitHubOAuthController {
     @PostMapping("/api/accounts/linkedin")
     public LinkedAccountDto addLinkedIn(@RequestBody Map<String, String> body, Authentication auth) {
         User user = access.requireUser(auth);
-        return oauth.addLinkedIn(user, body.get("url"));
+        return oauth.addLinkedIn(user, body == null ? null : body.get("url"));
     }
 
     /** GitHub redirects here after the user approves (public — no JWT header). */

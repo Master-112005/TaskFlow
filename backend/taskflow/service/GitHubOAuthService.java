@@ -21,9 +21,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;import java.time.Instant;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 
 /**
  * GitHub OAuth ("Sign in with GitHub" style) flow for all users:
@@ -130,6 +134,7 @@ public class GitHubOAuthService {
     private final taskflow.repository.ProjectMemberRepository memberships;
     private final GitHubService gitHubService;
     private final UserCache userCache;
+    private final AccessService access;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -139,13 +144,15 @@ public class GitHubOAuthService {
                               taskflow.repository.ProjectRepository projects,
                               taskflow.repository.ProjectMemberRepository memberships,
                               GitHubService gitHubService,
-                              UserCache userCache) {
+                              UserCache userCache,
+                              AccessService access) {
         this.users = users;
         this.linkedAccounts = linkedAccounts;
         this.projects = projects;
         this.memberships = memberships;
         this.gitHubService = gitHubService;
         this.userCache = userCache;
+        this.access = access;
     }
 
     public String buildAuthorizeUrl(User user, String returnTo, boolean selectAccount) {
@@ -230,11 +237,15 @@ public class GitHubOAuthService {
         // Heal projects whose stored token is the old one: projects read/write
         // GitHub through this token, so a stale token would break Issues and
         // Pull Requests for the whole team until someone re-connected.
+        List<Project> changed = new ArrayList<>();
+        Set<Long> changedIds = new HashSet<>();
         if (!staleTokens.isEmpty()) {
             for (String stale : staleTokens) {
                 for (Project project : projects.findByGithubToken(stale)) {
-                    project.setGithubToken(accessToken);
-                    projects.save(project);
+                    if (changedIds.add(project.getId())) {
+                        project.setGithubToken(accessToken);
+                        changed.add(project);
+                    }
                 }
             }
         }
@@ -247,9 +258,16 @@ public class GitHubOAuthService {
         for (Project project : projects.findByCreatedByOrderByCreatedAtDesc(user)) {
             if (project.getRepoOwner() != null
                     && login.equalsIgnoreCase(project.getRepoOwner())
-                    && !accessToken.equals(project.getGithubToken())) {
+                    && !accessToken.equals(project.getGithubToken())
+                    && changedIds.add(project.getId())) {
                 project.setGithubToken(accessToken);
-                projects.save(project);
+                changed.add(project);
+            }
+        }
+        if (!changed.isEmpty()) {
+            projects.saveAll(changed);
+            for (Project project : changed) {
+                access.evictProject(project.getId());
             }
         }
 

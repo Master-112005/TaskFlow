@@ -2,6 +2,7 @@ package taskflow.dto;
 
 import taskflow.model.Project;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -11,7 +12,11 @@ public class ProjectDtos {
 
     /** Repo owner/name are optional: a project can be created without GitHub
      *  and the team lead attaches a repository later. */
-    public record CreateProjectRequest(String repoOwner, String repoName, String name, Long accountId) {
+    public record CreateProjectRequest(
+            @Size(max = 100) String repoOwner,
+            @Size(max = 100) String repoName,
+            @Size(max = 120) String name,
+            Long accountId) {
         public boolean hasRepo() {
             return repoOwner != null && !repoOwner.isBlank() && repoName != null && !repoName.isBlank();
         }
@@ -19,12 +24,12 @@ public class ProjectDtos {
 
     /** A repository attached to a project later (lead flow) — or the create request without one. */
     public record AttachRepoRequest(
-            @NotBlank String repoOwner,
-            @NotBlank String repoName,
+            @NotBlank @Size(max = 100) String repoOwner,
+            @NotBlank @Size(max = 100) String repoName,
             Long accountId) {
     }
 
-    public record JoinRequest(@NotBlank String code) {
+    public record JoinRequest(@NotBlank @Size(max = 32) String code) {
     }
 
     /** Result of entering an invite code: joined straight away, or waiting for admin approval. */
@@ -61,7 +66,7 @@ public class ProjectDtos {
                               int projectCount, int memberCount) {
     }
 
-    public record SendMessageRequest(@NotBlank String content, Long recipientId) {
+    public record SendMessageRequest(@NotBlank @Size(max = 2000) String content, Long recipientId) {
     }
 
     public record ProjectDto(Long id, String name, String repoOwner, String repoName,
