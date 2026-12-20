@@ -888,9 +888,72 @@ export default function GitHubPanel({ mode, project, onClose }) {
 
   return (
     <aside className={`side-panel ${mode}`}>
-      <div className="panel-head">
-        <h2>{isIssues ? 'Issues' : 'Pull Requests'}</h2>
-        <div>
+      <div className="gh-topbar">
+        <div className="gh-topbar-main">
+          <div className="gh-toolbar">
+            <div className="gh-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={isIssues ? 'Search issues…' : 'Search pull requests…'}
+                aria-label={isIssues ? 'Search issues' : 'Search pull requests'}
+              />
+              {search && (
+                <button type="button" className="gh-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            <select className="gh-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+              {sorts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </div>
+
+          <div className="gh-tabs" role="tablist" aria-label={isIssues ? 'Issue state' : 'Pull request state'}>
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`gh-tab ${tab === t.id ? 'active' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+                <span className="gh-tab-count">{counts[t.id] || 0}</span>
+              </button>
+            ))}
+          </div>
+
+          {allLabels.length > 0 && (
+            <div className="gh-label-filter">
+              <span className="gh-filter-label">Labels</span>
+              <div className="gh-label-scroll">
+                {allLabels.map((l) => (
+                  <LabelChip
+                    key={l.name}
+                    name={l.name}
+                    colors={labelColors}
+                    active={selectedLabels.includes(l.name)}
+                    onClick={() => toggleFilterLabel(l.name)}
+                    title={`Filter by ${l.name}`}
+                    className="gh-label-filter-chip"
+                  />
+                ))}
+              </div>
+              {selectedLabels.length > 0 && (
+                <button type="button" className="link-btn gh-clear-labels" onClick={() => setSelectedLabels([])}>
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="gh-topbar-actions">
           {!creating && (
             <button
               className="icon-btn accent"
@@ -902,25 +965,7 @@ export default function GitHubPanel({ mode, project, onClose }) {
             </button>
           )}
           <button className="icon-btn" onClick={load} title="Refresh" aria-label="Refresh"><RefreshCw size={16} /></button>
-          {creating && (
-            <button className="btn ghost sm" onClick={() => { setCreating(false); setFormError('') }} title="Cancel">
-              Cancel
-            </button>
-          )}
-          {onClose && (
-            <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><X size={18} /></button>
-          )}
         </div>
-      </div>
-      <div className="panel-sub gh-sub">
-        <span>{project.repoOwner ? `${project.repoOwner}/${project.repoName}` : ''}</span>
-        {items && (
-          <span className="gh-sub-counts">
-            {isIssues
-              ? `${counts.open} open · ${counts.closed} closed`
-              : `${counts.open} open · ${counts.merged} merged · ${counts.closed} closed`}
-          </span>
-        )}
       </div>
 
       {connectionDead && (
@@ -1027,71 +1072,6 @@ export default function GitHubPanel({ mode, project, onClose }) {
           {formError && <div className="form-error">{formError}</div>}
         </form>
       )}
-
-      <div className="gh-controls">
-        <div className="gh-toolbar">
-          <div className="gh-search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={isIssues ? 'Search issues…' : 'Search pull requests…'}
-              aria-label={isIssues ? 'Search issues' : 'Search pull requests'}
-            />
-            {search && (
-              <button type="button" className="gh-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
-                <X size={13} />
-              </button>
-            )}
-          </div>
-          <select className="gh-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-            {sorts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-        </div>
-
-        <div className="gh-tabs" role="tablist" aria-label={isIssues ? 'Issue state' : 'Pull request state'}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className={`gh-tab ${tab === t.id ? 'active' : ''}`}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-              <span className="gh-tab-count">{counts[t.id] || 0}</span>
-            </button>
-          ))}
-        </div>
-
-        {allLabels.length > 0 && (
-          <div className="gh-label-filter">
-            <span className="gh-filter-label">Labels</span>
-            <div className="gh-label-scroll">
-              {allLabels.map((l) => (
-                <LabelChip
-                  key={l.name}
-                  name={l.name}
-                  colors={labelColors}
-                  active={selectedLabels.includes(l.name)}
-                  onClick={() => toggleFilterLabel(l.name)}
-                  title={`Filter by ${l.name}`}
-                  className="gh-label-filter-chip"
-                />
-              ))}
-            </div>
-            {selectedLabels.length > 0 && (
-              <button type="button" className="link-btn gh-clear-labels" onClick={() => setSelectedLabels([])}>
-                Clear
-              </button>
-            )}
-          </div>
-        )}
-      </div>
 
       <div className="panel-body gh-list-body">
         {items === null && <div className="panel-loading">Loading…</div>}

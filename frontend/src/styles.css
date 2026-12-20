@@ -1909,17 +1909,27 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
 /* ---------------------------------------------------------------------
    GitHub Issues / Pull Requests panel — redesign
    --------------------------------------------------------------------- */
-.gh-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.gh-sub-counts { color: var(--faint); font-size: 11px; white-space: nowrap; }
-
-.gh-controls {
+.gh-topbar {
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   background: #0c0c0e;
+}
+.gh-topbar-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.gh-topbar-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
 }
 .gh-toolbar { display: flex; align-items: center; gap: 6px; }
 .gh-search {
@@ -2572,7 +2582,7 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   .panel-body { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
   .panel-sub { padding: 0 14px 10px; }
   .panel-form { margin: 4px 8px 10px; }
-  .gh-controls { padding: 8px 10px; }
+  .gh-topbar { padding: 8px 10px; }
   .gh-detail { padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); }
   .gh-branch-picker { grid-template-columns: 1fr; }
   .gh-list-body { padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
@@ -2948,7 +2958,7 @@ button.gh-label-chip:disabled { cursor: default; opacity: .55; }
   .side-panel .panel-head .icon-btn { width: 36px; height: 36px; border-radius: 9px; }
   .side-panel .panel-head button[title="Close panel"] { display: none; }
   .side-panel .panel-sub { padding: 0 32px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
-  .side-panel .gh-controls { padding: 12px 20px; }
+  .side-panel .gh-topbar { padding: 12px 20px; }
   .side-panel .gh-detail { padding: 16px 20px 44px; }
   .side-panel .panel-body { padding: 14px 20px 48px; gap: 4px; }
   .side-panel .panel-card { padding: 14px 12px; border-radius: 10px; }
