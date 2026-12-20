@@ -9,17 +9,18 @@ const listCache = new Map()
 const labelsCache = new Map()
 
 const ISSUE_TABS = [
-  { id: 'all', label: 'All' },
   { id: 'open', label: 'Open' },
-  { id: 'closed', label: 'Closed' }
+  { id: 'closed', label: 'Closed' },
+  { id: 'all', label: 'All' }
 ]
 const PULL_TABS = [
-  { id: 'all', label: 'All' },
   { id: 'open', label: 'Open' },
   { id: 'merged', label: 'Merged' },
   { id: 'closed', label: 'Closed' },
-  { id: 'draft', label: 'Draft' }
+  { id: 'draft', label: 'Draft' },
+  { id: 'all', label: 'All' }
 ]
+const DEFAULT_TAB = 'open'
 
 const ISSUE_SORTS = [
   { id: 'newest', label: 'Newest' },
@@ -204,7 +205,7 @@ export default function GitHubPanel({ mode, project, onClose }) {
   const [formError, setFormError] = useState('')
 
   // list filters
-  const [tab, setTab] = useState('all')
+  const [tab, setTab] = useState(DEFAULT_TAB)
   const [selectedLabels, setSelectedLabels] = useState([])
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
@@ -271,7 +272,7 @@ export default function GitHubPanel({ mode, project, onClose }) {
     setFormError('')
     setDetail(null)
     setEditOpen(false)
-    setTab('all')
+    setTab(DEFAULT_TAB)
     setSelectedLabels([])
     setSearch('')
     setSort('newest')
@@ -364,10 +365,10 @@ export default function GitHubPanel({ mode, project, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, tab, selectedLabels, search, sort, isIssues])
 
-  const hasActiveFilters = tab !== 'all' || selectedLabels.length > 0 || search.trim() !== ''
+  const hasActiveFilters = tab !== DEFAULT_TAB || selectedLabels.length > 0 || search.trim() !== ''
 
   function clearFilters() {
-    setTab('all')
+    setTab(DEFAULT_TAB)
     setSelectedLabels([])
     setSearch('')
   }
@@ -1081,16 +1082,18 @@ export default function GitHubPanel({ mode, project, onClose }) {
               <StateIcon kind={isIssues ? 'open' : 'merged'} size={26} />
             </div>
             <div className="gh-empty-title">
-              {hasActiveFilters
-                ? 'No matching items'
-                : `No ${isIssues ? 'issues' : 'pull requests'} yet`}
+              {(items || []).length === 0
+                ? `No ${isIssues ? 'issues' : 'pull requests'} yet`
+                : selectedLabels.length === 0 && !search.trim() && tab !== DEFAULT_TAB
+                  ? `No ${tabs.find((t) => t.id === tab)?.label.toLowerCase()} ${isIssues ? 'issues' : 'pull requests'}`
+                  : 'No matching items'}
             </div>
             <div className="gh-empty-sub">
-              {hasActiveFilters
-                ? 'Try another filter or clear the search.'
-                : isIssues
+              {(items || []).length === 0
+                ? isIssues
                   ? 'Create the first issue to start tracking work.'
-                  : 'Open a pull request from one of your branches.'}
+                  : 'Open a pull request from one of your branches.'
+                : 'Try another filter or clear the search.'}
             </div>
             {hasActiveFilters && (
               <button type="button" className="btn sm" onClick={clearFilters}>Clear filters</button>
